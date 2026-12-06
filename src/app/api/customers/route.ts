@@ -11,9 +11,9 @@ export async function GET(req: NextRequest) {
     const where: any = { isActive: true }
     if (search) {
       where.OR = [
-        { name: { contains: search } },
-        { phone: { contains: search } },
-        { nid: { contains: search } },
+        { name: { contains: search, mode: 'insensitive' } },
+        { phone: { contains: search, mode: 'insensitive' } },
+        { nid: { contains: search, mode: 'insensitive' } },
       ]
     }
 

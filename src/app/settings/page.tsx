@@ -226,7 +226,7 @@ export default function SettingsPage() {
             { id: 'GENERAL', label: 'সাধারণ ও মেমো সেটিংস', icon: Building2 },
             { id: 'ACCOUNTS', label: 'ক্যাশ, ব্যাংক ও MFS খাতা', icon: Wallet },
             { id: 'USERS', label: 'স্টাফ ও ইউজার রোল', icon: Users },
-            { id: 'BACKUP', label: 'ডাটাবেস ব্যাকআপ (.DB)', icon: Database },
+            { id: 'BACKUP', label: 'ডাটাবেস ব্যাকআপ (PostgreSQL)', icon: Database },
           ].map((item) => {
             const Icon = item.icon
             return (
@@ -510,10 +510,10 @@ export default function SettingsPage() {
             <div className="pb-3 border-b border-slate-100">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Database size={18} className="text-indigo-600" />
-                ডাটাবেস ব্যাকআপ ও সিস্টেম হেলথ (Live SQLite Backup)
+                ডাটাবেস ব্যাকআপ ও সিস্টেম হেলথ (PostgreSQL Backup)
               </h2>
               <p className="text-xs text-slate-500">
-                আপনার শোরুমের সম্পূর্ণ `dev.db` ডাটাবেস ফাইল ডাউনলোড অথবা সার্ভারে স্ন্যাপশট সংরক্ষণ করুন
+                আপনার শোরুমের সম্পূর্ণ PostgreSQL ডাটাবেজের JSON স্ন্যাপশট ডাউনলোড অথবা ব্যাকআপ লগে সংরক্ষণ করুন
               </p>
             </div>
 
@@ -550,7 +550,7 @@ export default function SettingsPage() {
                 className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow flex items-center gap-2 cursor-pointer"
               >
                 <Download size={16} />
-                কম্পিউটারে ব্যাকআপ ডাউনলোড করুন (.db)
+                কম্পিউটারে সম্পূর্ণ ব্যাকআপ ডাউনলোড করুন (.json)
               </button>
               <button
                 onClick={handleCreateServerBackup}

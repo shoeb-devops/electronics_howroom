@@ -1,13 +1,13 @@
 // Sultan Showroom Manager - Database Schema
 // Multi-Brand Electronics Showroom ERP
-// Using SQLite for development, PostgreSQL for production
+// PostgreSQL Database Schema (Neon / Supabase / Local PostgreSQL)
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { hashPassword } from '@/lib/auth'
-import fs from 'fs'
-import path from 'path'
 
 const DEFAULT_SETTINGS: Record<string, { value: string; group: string; description: string }> = {
   showroomName: {
@@ -47,8 +45,86 @@ const DEFAULT_SETTINGS: Record<string, { value: string; group: string; descripti
   },
 }
 
-function getDbPath() {
-  return path.join(process.cwd(), 'prisma', 'dev.db')
+async function generateJsonSnapshot() {
+  const [
+    branches,
+    brands,
+    categories,
+    products,
+    stocks,
+    serialNumbers,
+    suppliers,
+    purchases,
+    customers,
+    guarantors,
+    sales,
+    saleItems,
+    payments,
+    installmentPlans,
+    installments,
+    chartOfAccounts,
+    journalEntries,
+    journalItems,
+    cashAccounts,
+    expenses,
+    warranties,
+    settings,
+  ] = await Promise.all([
+    prisma.branch.findMany(),
+    prisma.brand.findMany(),
+    prisma.category.findMany(),
+    prisma.product.findMany(),
+    prisma.stock.findMany(),
+    prisma.serialNumber.findMany(),
+    prisma.supplier.findMany(),
+    prisma.purchase.findMany(),
+    prisma.customer.findMany(),
+    prisma.guarantor.findMany(),
+    prisma.sale.findMany(),
+    prisma.saleItem.findMany(),
+    prisma.payment.findMany(),
+    prisma.installmentPlan.findMany(),
+    prisma.installment.findMany(),
+    prisma.chartOfAccount.findMany(),
+    prisma.journalEntry.findMany(),
+    prisma.journalItem.findMany(),
+    prisma.cashAccount.findMany(),
+    prisma.expense.findMany(),
+    prisma.warranty.findMany(),
+    prisma.setting.findMany(),
+  ])
+
+  const snapshot = {
+    exportedAt: new Date().toISOString(),
+    database: 'PostgreSQL',
+    app: 'Sultan Showroom Manager',
+    data: {
+      branches,
+      brands,
+      categories,
+      products,
+      stocks,
+      serialNumbers,
+      suppliers,
+      purchases,
+      customers,
+      guarantors,
+      sales,
+      saleItems,
+      payments,
+      installmentPlans,
+      installments,
+      chartOfAccounts,
+      journalEntries,
+      journalItems,
+      cashAccounts,
+      expenses,
+      warranties,
+      settings,
+    },
+  }
+
+  return JSON.stringify(snapshot, null, 2)
 }
 
 export async function GET(req: NextRequest) {
@@ -56,16 +132,12 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
     const downloadBackup = searchParams.get('downloadBackup')
 
-    // Stream live SQLite backup file for download
+    // Stream PostgreSQL full JSON snapshot for download (serverless-compatible)
     if (downloadBackup === '1') {
-      const dbPath = getDbPath()
-      if (!fs.existsSync(dbPath)) {
-        return NextResponse.json({ error: 'Database file not found' }, { status: 404 })
-      }
-
-      const fileBuffer = fs.readFileSync(dbPath)
+      const jsonStr = await generateJsonSnapshot()
+      const fileBuffer = Buffer.from(jsonStr, 'utf-8')
       const dateStr = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-      const filename = `sultan_showroom_backup_${dateStr}.db`
+      const filename = `sultan_showroom_pg_backup_${dateStr}.json`
 
       await prisma.backup.create({
         data: {
@@ -79,7 +151,7 @@ export async function GET(req: NextRequest) {
       return new NextResponse(fileBuffer, {
         status: 200,
         headers: {
-          'Content-Type': 'application/octet-stream',
+          'Content-Type': 'application/json; charset=utf-8',
           'Content-Disposition': `attachment; filename="${filename}"`,
           'Content-Length': String(fileBuffer.length),
         },
@@ -134,8 +206,15 @@ export async function GET(req: NextRequest) {
       settingsMap[row.key] = row.value
     }
 
-    const dbPath = getDbPath()
-    const dbSizeBytes = fs.existsSync(dbPath) ? fs.statSync(dbPath).size : 0
+    let dbSizeBytes = 0
+    try {
+      const sizeRows = await prisma.$queryRaw<Array<{ size: bigint | number }>>`
+        SELECT pg_database_size(current_database()) AS size
+      `
+      dbSizeBytes = Number(sizeRows[0]?.size || 0)
+    } catch {
+      dbSizeBytes = 0
+    }
 
     return NextResponse.json({
       success: true,
@@ -149,6 +228,7 @@ export async function GET(req: NextRequest) {
         users,
         backups,
         dbStats: {
+          engine: 'PostgreSQL',
           sizeBytes: dbSizeBytes,
           productsCount,
           salesCount,
@@ -208,27 +288,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'CREATE_BACKUP') {
-      const dbPath = getDbPath()
-      if (!fs.existsSync(dbPath)) {
-        return NextResponse.json({ error: 'Database file not found' }, { status: 404 })
-      }
-
-      const backupDir = path.join(process.cwd(), 'backups')
-      if (!fs.existsSync(backupDir)) {
-        fs.mkdirSync(backupDir, { recursive: true })
-      }
-
+      const jsonStr = await generateJsonSnapshot()
+      const sizeBytes = Buffer.byteLength(jsonStr, 'utf-8')
       const dateStr = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-      const filename = `sultan_backup_${dateStr}.db`
-      const targetPath = path.join(backupDir, filename)
-
-      fs.copyFileSync(dbPath, targetPath)
-      const stat = fs.statSync(targetPath)
+      const filename = `sultan_showroom_pg_snapshot_${dateStr}.json`
 
       const backup = await prisma.backup.create({
         data: {
           filename,
-          size: stat.size,
+          size: sizeBytes,
           type: 'MANUAL',
           status: 'COMPLETED',
         },
