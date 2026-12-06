@@ -1,0 +1,114 @@
+import { NextRequest, NextResponse } from 'next/server'
+import prisma from '@/lib/prisma'
+import { verifyPassword, createToken, getSession } from '@/lib/auth'
+
+export async function GET() {
+  try {
+    const session = await getSession()
+    if (!session) {
+      return NextResponse.json({ authenticated: false }, { status: 401 })
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: session.userId },
+      select: {
+        id: true,
+        username: true,
+        fullName: true,
+        role: true,
+        isActive: true,
+        branch: { select: { name: true } },
+      },
+    })
+
+    if (!user || !user.isActive) {
+      return NextResponse.json({ authenticated: false }, { status: 401 })
+    }
+
+    return NextResponse.json({
+      authenticated: true,
+      user: {
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        role: user.role,
+        branch: user.branch?.name || 'Main Outlet',
+      },
+    })
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 })
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const { username, password } = await req.json()
+
+    if (!username || !password) {
+      return NextResponse.json({ error: 'ইউজারনেম এবং পাসওয়ার্ড দিন' }, { status: 400 })
+    }
+
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [{ username: String(username).trim() }, { email: String(username).trim() }],
+      },
+      include: { branch: true },
+    })
+
+    if (!user || !user.isActive) {
+      return NextResponse.json(
+        { error: 'ভুল ইউজারনেম অথবা অ্যাকাউন্টটি নিষ্ক্রিয় করা আছে' },
+        { status: 401 }
+      )
+    }
+
+    const isMatch = await verifyPassword(password, user.password)
+    if (!isMatch) {
+      return NextResponse.json({ error: 'ভুল ইউজারনেম বা পাসওয়ার্ড' }, { status: 401 })
+    }
+
+    const token = await createToken({
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+      branchId: user.branchId || undefined,
+    })
+
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { lastLogin: new Date() },
+    })
+
+    const response = NextResponse.json({
+      success: true,
+      user: {
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        role: user.role,
+        branch: user.branch?.name,
+      },
+    })
+
+    const isHttps =
+      req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https'
+
+    response.cookies.set('auth-token', token, {
+      httpOnly: true,
+      secure: isHttps,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: 60 * 60 * 24, // 24 hours
+    })
+
+    return response
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 })
+  }
+}
+
+export async function DELETE() {
+  const response = NextResponse.json({ success: true, message: 'Logged out' })
+  response.cookies.delete('auth-token')
+  return response
+}

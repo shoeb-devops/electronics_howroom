@@ -1,0 +1,933 @@
+// Sultan Showroom Manager - Database Schema
+// Multi-Brand Electronics Showroom ERP
+// Using SQLite for development, PostgreSQL for production
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// AUTHENTICATION & USER MANAGEMENT
+// ============================================================
+
+model User {
+  id            String   @id @default(uuid())
+  username      String   @unique
+  email         String?  @unique
+  password      String   // bcrypt hashed
+  fullName      String
+  phone         String?
+  role          String   @default("SALES_EXECUTIVE") // SUPER_ADMIN, OWNER, MANAGER, ACCOUNTANT, STORE_MANAGER, SALES_EXECUTIVE, CASHIER, TECHNICIAN
+  isActive      Boolean  @default(true)
+  branchId      String?
+  branch        Branch?  @relation(fields: [branchId], references: [id])
+  lastLogin     DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  sales         Sale[]
+  payments      Payment[]
+  journalEntries JournalEntry[]
+  auditLogs     AuditLog[]
+  stockAdjustments StockAdjustment[]
+  expenses      Expense[]
+  approvals     Approval[]
+
+  @@index([role])
+  @@index([branchId])
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([token])
+  @@index([userId])
+}
+
+// ============================================================
+// BRANCH MANAGEMENT
+// ============================================================
+
+model Branch {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  address     String?
+  phone       String?
+  isMain      Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  users       User[]
+  stocks      Stock[]
+  sales       Sale[]
+  purchases   Purchase[]
+  cashAccounts CashAccount[]
+  stockTransfersFrom StockTransfer[] @relation("TransferFrom")
+  stockTransfersTo   StockTransfer[] @relation("TransferTo")
+}
+
+// ============================================================
+// BRAND & CATEGORY & PRODUCT
+// ============================================================
+
+model Brand {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  nameBn      String?  // Bangla name
+  logo        String?
+  contactInfo String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products    Product[]
+
+  @@index([name])
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   // e.g., Refrigerator, TV, AC
+  nameBn      String?
+  slug        String   @unique
+  parentId    String?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products    Product[]
+
+  @@index([parentId])
+  @@index([slug])
+}
+
+model Product {
+  id              String   @id @default(uuid())
+  name            String
+  nameBn          String?
+  sku             String   @unique
+  barcode         String?  @unique
+  brandId         String
+  brand           Brand    @relation(fields: [brandId], references: [id])
+  categoryId      String
+  category        Category @relation(fields: [categoryId], references: [id])
+  description     String?
+  specifications  String?  // JSON string
+  purchasePrice   Decimal  @default(0) // Last purchase price
+  sellingPrice    Decimal  @default(0)
+  vatRate         Decimal  @default(0) // VAT percentage
+  warrantyMonths  Int      @default(0)
+  unit            String   @default("PCS")
+  hasSerialNumber Boolean  @default(true) // Electronics usually have serial numbers
+  reorderLevel    Int      @default(1)
+  isActive        Boolean  @default(true)
+  imageUrl        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  stocks          Stock[]
+  serialNumbers   SerialNumber[]
+  saleItems       SaleItem[]
+  purchaseItems   PurchaseItem[]
+  stockAdjustments StockAdjustment[]
+  stockTransferItems StockTransferItem[]
+
+  @@index([brandId])
+  @@index([categoryId])
+  @@index([sku])
+  @@index([barcode])
+}
+
+// ============================================================
+// INVENTORY & SERIAL NUMBER TRACKING
+// ============================================================
+
+model Stock {
+  id          String   @id @default(uuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  branchId    String
+  branch      Branch   @relation(fields: [branchId], references: [id])
+  quantity    Int      @default(0) // Available quantity
+  reserved    Int      @default(0) // Reserved for pending orders
+  damaged     Int      @default(0)
+  avgCost     Decimal  @default(0) // Weighted average cost
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([productId, branchId])
+  @@index([productId])
+  @@index([branchId])
+}
+
+model SerialNumber {
+  id          String   @id @default(uuid())
+  serial      String   @unique
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  status      String   @default("IN_STOCK") // IN_STOCK, SOLD, RETURNED, DAMAGED, TRANSFERRED
+  purchaseItemId String?
+  saleItemId  String?
+  saleItem    SaleItem? @relation(fields: [saleItemId], references: [id])
+  branchId    String?
+  warranty    Warranty?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([serial])
+  @@index([productId])
+  @@index([status])
+}
+
+model StockAdjustment {
+  id          String   @id @default(uuid())
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id])
+  type        String   // INCREASE, DECREASE, DAMAGE, CORRECTION
+  quantity    Int
+  reason      String
+  reference   String   @unique // Unique reference number
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  approvedBy  String?
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  createdAt   DateTime @default(now())
+
+  @@index([productId])
+  @@index([status])
+}
+
+model StockTransfer {
+  id            String   @id @default(uuid())
+  reference     String   @unique
+  fromBranchId  String
+  fromBranch    Branch   @relation("TransferFrom", fields: [fromBranchId], references: [id])
+  toBranchId    String
+  toBranch      Branch   @relation("TransferTo", fields: [toBranchId], references: [id])
+  status        String   @default("PENDING") // PENDING, IN_TRANSIT, RECEIVED, CANCELLED
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items         StockTransferItem[]
+
+  @@index([fromBranchId])
+  @@index([toBranchId])
+}
+
+model StockTransferItem {
+  id            String   @id @default(uuid())
+  transferId    String
+  transfer      StockTransfer @relation(fields: [transferId], references: [id])
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  quantity      Int
+  serialNumbers String?  // Comma-separated serial numbers
+
+  @@index([transferId])
+}
+
+// ============================================================
+// SUPPLIER & PURCHASE MANAGEMENT
+// ============================================================
+
+model Supplier {
+  id          String   @id @default(uuid())
+  name        String
+  company     String?
+  phone       String?
+  email       String?
+  address     String?
+  nid         String?
+  openingBalance Decimal @default(0) // Amount we owe at start
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  purchases   Purchase[]
+  payments    SupplierPayment[]
+
+  @@index([name])
+}
+
+model Purchase {
+  id            String   @id @default(uuid())
+  reference     String   @unique // PUR-2026-0001
+  supplierId    String
+  supplier      Supplier @relation(fields: [supplierId], references: [id])
+  branchId      String
+  branch        Branch   @relation(fields: [branchId], references: [id])
+  purchaseDate  DateTime @default(now())
+  subtotal      Decimal  @default(0)
+  vatAmount     Decimal  @default(0)
+  discount      Decimal  @default(0)
+  totalAmount   Decimal  @default(0)
+  paidAmount    Decimal  @default(0)
+  dueAmount     Decimal  @default(0)
+  status        String   @default("RECEIVED") // ORDERED, RECEIVED, PARTIAL, RETURNED
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  items         PurchaseItem[]
+  payments      SupplierPayment[]
+  journalEntries JournalEntry[]
+  returnItems   PurchaseReturnItem[]
+
+  @@index([supplierId])
+  @@index([branchId])
+  @@index([purchaseDate])
+}
+
+model PurchaseItem {
+  id            String   @id @default(uuid())
+  purchaseId    String
+  purchase      Purchase @relation(fields: [purchaseId], references: [id])
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  quantity      Int
+  unitPrice     Decimal
+  vatRate       Decimal  @default(0)
+  vatAmount     Decimal  @default(0)
+  totalPrice    Decimal
+  serialNumbers String?  // JSON array of serial numbers
+
+  @@index([purchaseId])
+  @@index([productId])
+}
+
+model PurchaseReturn {
+  id            String   @id @default(uuid())
+  reference     String   @unique
+  purchaseId    String?
+  supplierId    String
+  returnDate    DateTime @default(now())
+  totalAmount   Decimal  @default(0)
+  reason        String?
+  status        String   @default("PENDING") // PENDING, APPROVED, COMPLETED
+  createdAt     DateTime @default(now())
+
+  items         PurchaseReturnItem[]
+
+  @@index([supplierId])
+}
+
+model PurchaseReturnItem {
+  id            String   @id @default(uuid())
+  returnId      String
+  purchaseReturn PurchaseReturn @relation(fields: [returnId], references: [id])
+  purchaseId    String
+  purchase      Purchase @relation(fields: [purchaseId], references: [id])
+  productId     String
+  quantity      Int
+  unitPrice     Decimal
+  totalPrice    Decimal
+  serialNumbers String?
+
+  @@index([returnId])
+}
+
+model SupplierPayment {
+  id            String   @id @default(uuid())
+  reference     String   @unique
+  supplierId    String
+  supplier      Supplier @relation(fields: [supplierId], references: [id])
+  purchaseId    String?
+  purchase      Purchase? @relation(fields: [purchaseId], references: [id])
+  amount        Decimal
+  paymentMethod String   @default("CASH") // CASH, BANK, BKASH, NAGAD, CHECK
+  accountId     String?  // CashAccount or BankAccount
+  paymentDate   DateTime @default(now())
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  @@index([supplierId])
+  @@index([purchaseId])
+}
+
+// ============================================================
+// CUSTOMER MANAGEMENT
+// ============================================================
+
+model Customer {
+  id              String   @id @default(uuid())
+  name            String
+  phone           String   @unique
+  email           String?
+  nid             String?
+  address         String?
+  area            String?
+  photo           String?
+  openingBalance  Decimal  @default(0) // Amount customer owes at start
+  creditLimit     Decimal  @default(0)
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  guarantors      Guarantor[]
+  sales           Sale[]
+  payments        Payment[]
+  installmentPlans InstallmentPlan[]
+
+  @@index([name])
+  @@index([phone])
+  @@index([nid])
+}
+
+model Guarantor {
+  id          String   @id @default(uuid())
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  name        String
+  phone       String
+  nid         String?
+  address     String?
+  relation    String?  // e.g., Father, Brother, Friend
+  createdAt   DateTime @default(now())
+
+  @@index([customerId])
+}
+
+// ============================================================
+// SALES & INVOICE MANAGEMENT
+// ============================================================
+
+model Sale {
+  id              String   @id @default(uuid())
+  invoiceNumber   String   @unique // INV-2026-0001
+  customerId      String?
+  customer        Customer? @relation(fields: [customerId], references: [id])
+  branchId        String
+  branch          Branch   @relation(fields: [branchId], references: [id])
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  saleDate        DateTime @default(now())
+  saleType        String   @default("CASH") // CASH, CREDIT, INSTALLMENT
+  subtotal        Decimal  @default(0)
+  vatAmount       Decimal  @default(0)
+  discount        Decimal  @default(0)
+  discountType    String   @default("AMOUNT") // AMOUNT, PERCENTAGE
+  totalAmount     Decimal  @default(0)
+  paidAmount      Decimal  @default(0)
+  dueAmount       Decimal  @default(0)
+  costOfGoods     Decimal  @default(0) // COGS for profit calculation
+  grossProfit     Decimal  @default(0)
+  paymentMethod   String   @default("CASH")
+  status          String   @default("COMPLETED") // COMPLETED, PARTIAL, RETURNED, CANCELLED
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  items           SaleItem[]
+  payments        Payment[]
+  installmentPlan InstallmentPlan?
+  returnItems     SaleReturnItem[]
+  journalEntries  JournalEntry[]
+
+  @@index([customerId])
+  @@index([branchId])
+  @@index([userId])
+  @@index([saleDate])
+  @@index([saleType])
+  @@index([invoiceNumber])
+}
+
+model SaleItem {
+  id            String   @id @default(uuid())
+  saleId        String
+  sale          Sale     @relation(fields: [saleId], references: [id])
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id])
+  quantity      Int
+  unitPrice     Decimal
+  costPrice     Decimal  @default(0) // Cost at time of sale (for COGS)
+  vatRate       Decimal  @default(0)
+  vatAmount     Decimal  @default(0)
+  discount      Decimal  @default(0)
+  totalPrice    Decimal
+  serialNumbers SerialNumber[]
+
+  @@index([saleId])
+  @@index([productId])
+}
+
+model SaleReturn {
+  id            String   @id @default(uuid())
+  reference     String   @unique
+  saleId        String?
+  customerId    String?
+  returnDate    DateTime @default(now())
+  totalAmount   Decimal  @default(0)
+  reason        String?
+  refundMethod  String?  // CASH, CREDIT_NOTE, ADJUSTMENT
+  status        String   @default("PENDING") // PENDING, APPROVED, COMPLETED
+  createdAt     DateTime @default(now())
+
+  items         SaleReturnItem[]
+
+  @@index([saleId])
+}
+
+model SaleReturnItem {
+  id            String   @id @default(uuid())
+  returnId      String
+  saleReturn    SaleReturn @relation(fields: [returnId], references: [id])
+  saleId        String
+  sale          Sale     @relation(fields: [saleId], references: [id])
+  productId     String
+  quantity      Int
+  unitPrice     Decimal
+  totalPrice    Decimal
+  serialNumbers String?
+
+  @@index([returnId])
+}
+
+// ============================================================
+// PAYMENT MANAGEMENT
+// ============================================================
+
+model Payment {
+  id            String   @id @default(uuid())
+  reference     String   @unique // PAY-2026-0001
+  customerId    String?
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  saleId        String?
+  sale          Sale?    @relation(fields: [saleId], references: [id])
+  installmentId String?
+  installment   Installment? @relation(fields: [installmentId], references: [id])
+  amount        Decimal
+  paymentMethod String   @default("CASH") // CASH, BANK, BKASH, NAGAD, CARD, CHECK
+  accountId     String?  // Links to CashAccount or BankAccount
+  paymentDate   DateTime @default(now())
+  receivedBy    String?
+  user          User?    @relation(fields: [receivedBy], references: [id])
+  notes         String?
+  status        String   @default("COMPLETED") // COMPLETED, REVERSED
+  createdAt     DateTime @default(now())
+
+  @@index([customerId])
+  @@index([saleId])
+  @@index([installmentId])
+  @@index([paymentDate])
+  @@index([reference])
+}
+
+// ============================================================
+// INSTALLMENT / KISTI MANAGEMENT
+// ============================================================
+
+model InstallmentPlan {
+  id              String   @id @default(uuid())
+  reference       String   @unique // INST-2026-0001
+  saleId          String   @unique
+  sale            Sale     @relation(fields: [saleId], references: [id])
+  customerId      String
+  customer        Customer @relation(fields: [customerId], references: [id])
+  totalAmount     Decimal  // Total sale amount
+  downPayment     Decimal  @default(0)
+  financedAmount  Decimal  // Amount after down payment
+  serviceCharge   Decimal  @default(0) // Service charge / interest
+  totalPayable    Decimal  // financedAmount + serviceCharge
+  numberOfInstallments Int
+  installmentAmount Decimal // Per installment amount
+  frequency       String   @default("MONTHLY") // WEEKLY, MONTHLY, CUSTOM
+  startDate       DateTime
+  endDate         DateTime
+  status          String   @default("ACTIVE") // ACTIVE, COMPLETED, DEFAULTED, RESCHEDULED, SETTLED_EARLY
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  installments    Installment[]
+
+  @@index([customerId])
+  @@index([status])
+}
+
+model Installment {
+  id              String   @id @default(uuid())
+  planId          String
+  plan            InstallmentPlan @relation(fields: [planId], references: [id])
+  installmentNo   Int
+  dueDate         DateTime
+  amount          Decimal  // Scheduled amount
+  paidAmount      Decimal  @default(0)
+  outstandingAmount Decimal // amount - paidAmount
+  lateFee         Decimal  @default(0)
+  paidDate        DateTime?
+  status          String   @default("PENDING") // PENDING, PARTIAL, PAID, OVERDUE, WAIVED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  payments        Payment[]
+
+  @@unique([planId, installmentNo])
+  @@index([planId])
+  @@index([dueDate])
+  @@index([status])
+}
+
+// ============================================================
+// DOUBLE-ENTRY ACCOUNTING ENGINE
+// ============================================================
+
+model ChartOfAccount {
+  id            String   @id @default(uuid())
+  code          String   @unique // e.g., 1000, 1100, 2000
+  name          String
+  nameBn        String?
+  type          String   // ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE
+  parentId      String?
+  parent        ChartOfAccount? @relation("AccountTree", fields: [parentId], references: [id])
+  children      ChartOfAccount[] @relation("AccountTree")
+  isSystem      Boolean  @default(false) // System accounts can't be deleted
+  isActive      Boolean  @default(true)
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  journalItems  JournalItem[]
+
+  @@index([code])
+  @@index([type])
+  @@index([parentId])
+}
+
+model JournalEntry {
+  id            String   @id @default(uuid())
+  reference     String   @unique // JE-2026-0001
+  date          DateTime @default(now())
+  description   String
+  type          String   @default("GENERAL") // GENERAL, SALES, PURCHASE, PAYMENT, RECEIPT, CONTRA, ADJUSTMENT
+  sourceType    String?  // SALE, PURCHASE, PAYMENT, EXPENSE, ADJUSTMENT etc.
+  sourceId      String?  // ID of the source transaction
+  saleId        String?
+  sale          Sale?    @relation(fields: [saleId], references: [id])
+  purchaseId    String?
+  purchase      Purchase? @relation(fields: [purchaseId], references: [id])
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  isPosted      Boolean  @default(true)
+  isReversed    Boolean  @default(false)
+  reversalOf    String?  // Reference to reversed entry
+  periodId      String?
+  period        AccountingPeriod? @relation(fields: [periodId], references: [id])
+  createdAt     DateTime @default(now())
+
+  items         JournalItem[]
+
+  @@index([date])
+  @@index([type])
+  @@index([sourceType, sourceId])
+  @@index([reference])
+}
+
+model JournalItem {
+  id            String   @id @default(uuid())
+  journalId     String
+  journal       JournalEntry @relation(fields: [journalId], references: [id])
+  accountId     String
+  account       ChartOfAccount @relation(fields: [accountId], references: [id])
+  debit         Decimal  @default(0)
+  credit        Decimal  @default(0)
+  description   String?
+
+  @@index([journalId])
+  @@index([accountId])
+}
+
+model AccountingPeriod {
+  id            String   @id @default(uuid())
+  name          String   // e.g., "November 2026"
+  startDate     DateTime
+  endDate       DateTime
+  isClosed      Boolean  @default(false)
+  closedAt      DateTime?
+  closedBy      String?
+  createdAt     DateTime @default(now())
+
+  journalEntries JournalEntry[]
+
+  @@index([startDate, endDate])
+}
+
+// ============================================================
+// CASH & BANK MANAGEMENT
+// ============================================================
+
+model CashAccount {
+  id            String   @id @default(uuid())
+  name          String
+  type          String   // CASH, BANK, BKASH, NAGAD, CARD
+  accountNumber String?
+  branchId      String?
+  branch        Branch?  @relation(fields: [branchId], references: [id])
+  balance       Decimal  @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  transactions  CashTransaction[]
+
+  @@index([type])
+  @@index([branchId])
+}
+
+model CashTransaction {
+  id            String   @id @default(uuid())
+  accountId     String
+  account       CashAccount @relation(fields: [accountId], references: [id])
+  type          String   // DEPOSIT, WITHDRAWAL, TRANSFER_IN, TRANSFER_OUT
+  amount        Decimal
+  balanceAfter  Decimal
+  reference     String?
+  sourceType    String?  // SALE, PAYMENT, EXPENSE, TRANSFER etc.
+  sourceId      String?
+  description   String?
+  date          DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  @@index([accountId])
+  @@index([date])
+  @@index([sourceType, sourceId])
+}
+
+// ============================================================
+// INCOME & EXPENSE
+// ============================================================
+
+model ExpenseCategory {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  nameBn      String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  expenses    Expense[]
+}
+
+model Expense {
+  id            String   @id @default(uuid())
+  reference     String   @unique
+  categoryId    String
+  category      ExpenseCategory @relation(fields: [categoryId], references: [id])
+  amount        Decimal
+  paymentMethod String   @default("CASH")
+  accountId     String?
+  description   String
+  date          DateTime @default(now())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id])
+  approvedBy    String?
+  status        String   @default("APPROVED") // PENDING, APPROVED, REJECTED
+  createdAt     DateTime @default(now())
+
+  @@index([categoryId])
+  @@index([date])
+}
+
+// ============================================================
+// WARRANTY & SERVICE
+// ============================================================
+
+model Warranty {
+  id              String   @id @default(uuid())
+  serialNumberId  String   @unique
+  serialNumber    SerialNumber @relation(fields: [serialNumberId], references: [id])
+  customerId      String?
+  startDate       DateTime
+  endDate         DateTime
+  warrantyMonths  Int
+  status          String   @default("ACTIVE") // ACTIVE, EXPIRED, CLAIMED, VOID
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  claims          WarrantyClaim[]
+
+  @@index([endDate])
+  @@index([status])
+}
+
+model WarrantyClaim {
+  id            String   @id @default(uuid())
+  warrantyId    String
+  warranty      Warranty @relation(fields: [warrantyId], references: [id])
+  reference     String   @unique
+  issue         String
+  resolution    String?
+  cost          Decimal  @default(0)
+  status        String   @default("PENDING") // PENDING, IN_PROGRESS, RESOLVED, REJECTED
+  createdAt     DateTime @default(now())
+  resolvedAt    DateTime?
+
+  @@index([warrantyId])
+  @@index([status])
+}
+
+model ServiceRepair {
+  id            String   @id @default(uuid())
+  reference     String   @unique
+  customerName  String
+  customerPhone String
+  productName   String
+  serialNumber  String?
+  issue         String
+  diagnosis     String?
+  estimatedCost Decimal  @default(0)
+  actualCost    Decimal  @default(0)
+  status        String   @default("RECEIVED") // RECEIVED, DIAGNOSING, REPAIRING, READY, DELIVERED, CANCELLED
+  receivedDate  DateTime @default(now())
+  completedDate DateTime?
+  deliveredDate DateTime?
+  technicianId  String?
+  notes         String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status])
+  @@index([customerPhone])
+}
+
+// ============================================================
+// EMPLOYEE & PAYROLL
+// ============================================================
+
+model Employee {
+  id            String   @id @default(uuid())
+  name          String
+  phone         String?
+  email         String?
+  nid           String?
+  address       String?
+  designation   String
+  department    String?
+  joinDate      DateTime
+  basicSalary   Decimal  @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  salaryPayments SalaryPayment[]
+
+  @@index([name])
+}
+
+model SalaryPayment {
+  id            String   @id @default(uuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  month         String   // e.g., "2026-11"
+  basicSalary   Decimal
+  allowances    Decimal  @default(0)
+  deductions    Decimal  @default(0)
+  netSalary     Decimal
+  paidAmount    Decimal  @default(0)
+  paymentDate   DateTime?
+  status        String   @default("PENDING") // PENDING, PAID, PARTIAL
+  createdAt     DateTime @default(now())
+
+  @@unique([employeeId, month])
+  @@index([month])
+}
+
+// ============================================================
+// SMS & NOTIFICATIONS
+// ============================================================
+
+model SmsLog {
+  id          String   @id @default(uuid())
+  phone       String
+  message     String
+  type        String   // INSTALLMENT_REMINDER, PAYMENT_CONFIRMATION, DUE_ALERT, CUSTOM
+  status      String   @default("PENDING") // PENDING, SENT, FAILED
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([phone])
+  @@index([type])
+  @@index([status])
+}
+
+// ============================================================
+// AUDIT & SYSTEM
+// ============================================================
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  action      String   // CREATE, UPDATE, DELETE, LOGIN, LOGOUT, APPROVE, REJECT
+  entity      String   // Sale, Purchase, Payment, Stock etc.
+  entityId    String?
+  oldValues   String?  // JSON
+  newValues   String?  // JSON
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([entity])
+  @@index([createdAt])
+}
+
+model Approval {
+  id          String   @id @default(uuid())
+  type        String   // DISCOUNT, STOCK_ADJUSTMENT, SALE_RETURN, PURCHASE_RETURN
+  entityId    String
+  requestedBy String
+  approvedBy  String?
+  user        User?    @relation(fields: [approvedBy], references: [id])
+  status      String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  notes       String?
+  createdAt   DateTime @default(now())
+  resolvedAt  DateTime?
+
+  @@index([type])
+  @@index([status])
+}
+
+model Setting {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String
+  group       String   @default("GENERAL") // GENERAL, INVOICE, SMS, BACKUP, VAT, INSTALLMENT
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@index([group])
+}
+
+model Backup {
+  id          String   @id @default(uuid())
+  filename    String
+  size        Int?
+  type        String   @default("MANUAL") // MANUAL, AUTO
+  status      String   @default("COMPLETED") // COMPLETED, FAILED
+  createdAt   DateTime @default(now())
+}
+
+model Sequence {
+  id          String   @id @default(uuid())
+  prefix      String   @unique // INV, PUR, PAY, JE, etc.
+  currentValue Int     @default(0)
+  year        Int
+  updatedAt   DateTime @updatedAt
+
+  @@unique([prefix, year])
+}
