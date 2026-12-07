@@ -3,27 +3,30 @@
 import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { canAccessRoute, getRoleDisplayName } from '@/lib/roles'
+import {
+  canAccessRoute,
+  getRoleDisplayName,
+  type ModuleKey,
+} from '@/lib/roles'
+import { useAuthPermissions } from '@/components/providers/AuthProvider'
 import {
   LayoutDashboard,
   ShoppingCart,
   Package,
-  Layers,
   CalendarCheck,
   Users,
   Building2,
-  Receipt,
   FileText,
   BadgeDollarSign,
   ShieldCheck,
-  Wrench,
   Settings,
   LogOut,
   Menu,
   X,
-  CreditCard,
   Landmark,
 } from 'lucide-react'
+
+export { useAuthPermissions }
 
 interface SidebarProps {
   children: React.ReactNode
@@ -34,23 +37,15 @@ export default function DashboardLayout({ children }: SidebarProps) {
   const router = useRouter()
   const [isMobileOpen, setIsMobileOpen] = useState(false)
   const [mounted, setMounted] = useState(false)
-  const [currentUser, setCurrentUser] = useState<{
-    fullName: string
-    role: string
-    branch?: string
-  } | null>(null)
+  const [unauthorizedAlert, setUnauthorizedAlert] = useState(false)
+  const { user: currentUser, isAdmin, canCreate } = useAuthPermissions()
 
   useEffect(() => {
     setMounted(true)
-    fetch('/api/auth')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((res) => {
-        if (res?.authenticated && res.user) {
-          setCurrentUser(res.user)
-        }
-      })
-      .catch(() => {})
-  }, [])
+    if (typeof window !== 'undefined' && window.location.search.includes('unauthorized=1')) {
+      setUnauthorizedAlert(true)
+    }
+  }, [pathname])
 
   const handleLogout = async () => {
     await fetch('/api/auth', { method: 'DELETE' })
@@ -58,18 +53,18 @@ export default function DashboardLayout({ children }: SidebarProps) {
     router.refresh()
   }
 
-  const navItems = [
-    { label: 'Dashboard (ড্যাশবোর্ড)', href: '/', icon: LayoutDashboard },
-    { label: 'Sales POS (বিক্রি ও ক্যাশ মেমো)', href: '/pos', icon: ShoppingCart },
-    { label: 'Inventory (স্টক ও সিরিয়াল)', href: '/inventory', icon: Package },
-    { label: 'Installment / Kisti (কিস্তি হিসাব)', href: '/installments', icon: CalendarCheck },
-    { label: 'Customers & Due (বাকি খাতা)', href: '/customers', icon: Users },
-    { label: 'Suppliers & Purchase (ক্রয়)', href: '/purchases', icon: Building2 },
-    { label: 'Double-Entry Accounts (হিসাব)', href: '/accounting', icon: Landmark },
-    { label: 'Expenses (দৈনিক খরচ)', href: '/expenses', icon: BadgeDollarSign },
-    { label: 'Financial Reports (রিপোর্ট)', href: '/reports', icon: FileText },
-    { label: 'Warranty & Service (ওয়ারেন্টি)', href: '/warranty', icon: ShieldCheck },
-    { label: 'Settings & Backup (ব্যাকআপ)', href: '/settings', icon: Settings },
+  const navItems: Array<{ label: string; href: string; key: ModuleKey; icon: any }> = [
+    { key: 'dashboard', label: 'Dashboard (ড্যাশবোর্ড)', href: '/', icon: LayoutDashboard },
+    { key: 'pos', label: 'Sales POS (বিক্রি ও ক্যাশ মেমো)', href: '/pos', icon: ShoppingCart },
+    { key: 'inventory', label: 'Inventory (স্টক ও সিরিয়াল)', href: '/inventory', icon: Package },
+    { key: 'installments', label: 'Installment / Kisti (কিস্তি হিসাব)', href: '/installments', icon: CalendarCheck },
+    { key: 'customers', label: 'Customers & Due (বাকি খাতা)', href: '/customers', icon: Users },
+    { key: 'purchases', label: 'Suppliers & Purchase (ক্রয়)', href: '/purchases', icon: Building2 },
+    { key: 'accounting', label: 'Double-Entry Accounts (হিসাব)', href: '/accounting', icon: Landmark },
+    { key: 'expenses', label: 'Expenses (দৈনিক খরচ)', href: '/expenses', icon: BadgeDollarSign },
+    { key: 'reports', label: 'Financial Reports (রিপোর্ট)', href: '/reports', icon: FileText },
+    { key: 'warranty', label: 'Warranty & Service (ওয়ারেন্টি)', href: '/warranty', icon: ShieldCheck },
+    { key: 'settings', label: 'Settings & Backup (ব্যাকআপ)', href: '/settings', icon: Settings },
   ]
 
   return (
@@ -112,7 +107,15 @@ export default function DashboardLayout({ children }: SidebarProps) {
         {/* Navigation Links */}
         <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 py-4 space-y-1">
           {navItems
-            .filter((item) => !currentUser || canAccessRoute(currentUser.role, item.href))
+            .filter(
+              (item) =>
+                !currentUser ||
+                canAccessRoute(
+                  currentUser.role,
+                  item.href,
+                  currentUser.permissions?.modules
+                )
+            )
             .map((item) => {
               const Icon = item.icon
               const isActive = pathname === item.href
@@ -142,11 +145,20 @@ export default function DashboardLayout({ children }: SidebarProps) {
             </div>
             <div>
               <p className="text-xs font-bold text-white">
-                {currentUser?.fullName || 'Sultan Ahmed'}
+                {currentUser?.fullName || 'Loading...'}
               </p>
               <p className="text-[11px] text-amber-400 font-medium">
-                {currentUser ? getRoleDisplayName(currentUser.role) : 'Showroom Owner'}
+                {currentUser ? getRoleDisplayName(currentUser.role) : '...'}
               </p>
+              {currentUser && (
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {isAdmin
+                    ? 'পূর্ণ এডিট ও সেটিংস ক্ষমতা'
+                    : canCreate
+                    ? 'ভিউ ও এন্ট্রি (এডিট লকড)'
+                    : 'শুধুমাত্র দেখার অনুমতি'}
+                </p>
+              )}
             </div>
           </div>
           <button
@@ -175,7 +187,7 @@ export default function DashboardLayout({ children }: SidebarProps) {
                 🟢 Live Database: Active
               </span>
               <span className="ml-3 text-xs text-slate-500 font-medium">
-                Outlet: Sultan Showroom (Main)
+                Outlet: {currentUser?.branch || 'Sultan Showroom (Main)'}
               </span>
             </div>
           </div>
@@ -198,7 +210,22 @@ export default function DashboardLayout({ children }: SidebarProps) {
 
         {/* Page Children */}
         <main className="flex-1 overflow-y-scroll custom-scrollbar p-6 lg:p-8 bg-slate-50">
-          <div className="max-w-7xl mx-auto">{children}</div>
+          <div className="max-w-7xl mx-auto">
+            {unauthorizedAlert && (
+              <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between gap-2">
+                <span>
+                  ⚠️ আপনার ইউজার রোলের জন্য ওই মডিউলে প্রবেশাধিকার নেই। অনুমতির জন্য শোরুম অ্যাডমিনের সাথে যোগাযোগ করুন।
+                </span>
+                <button
+                  onClick={() => setUnauthorizedAlert(false)}
+                  className="text-rose-600 hover:text-rose-900 cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
     </div>

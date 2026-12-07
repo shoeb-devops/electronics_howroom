@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 import { getProfitAndLoss } from '@/lib/accounting'
 import { getOverdueInstallments } from '@/lib/installmentEngine'
 
 export async function GET() {
   try {
+    const auth = await requireAuthorized({ module: 'dashboard' })
+    if (!auth.ok) return auth.response
+
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     const tomorrow = new Date(today)

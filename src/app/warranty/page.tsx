@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import DashboardShell from '@/components/layout/DashboardShell'
+import DashboardShell, { useAuthPermissions } from '@/components/layout/DashboardShell'
 import {
   ShieldCheck,
   Search,
@@ -20,6 +20,7 @@ import {
 import * as XLSX from 'xlsx'
 
 export default function WarrantyPage() {
+  const { isAdmin } = useAuthPermissions()
   const [warranties, setWarranties] = useState<any[]>([])
   const [claims, setClaims] = useState<any[]>([])
   const [repairs, setRepairs] = useState<any[]>([])
@@ -667,21 +668,25 @@ export default function WarrantyPage() {
                             </span>
                           </td>
                           <td className="py-3 px-4 text-center">
-                            <button
-                              onClick={() => {
-                                setSelectedClaim(c)
-                                setClaimUpdateData({
-                                  status: c.status,
-                                  resolution: c.resolution || '',
-                                  cost: Number(c.cost || 0),
-                                })
-                                setUpdateClaimModalOpen(true)
-                              }}
-                              className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] rounded-lg border border-indigo-200 flex items-center gap-1 mx-auto cursor-pointer"
-                            >
-                              <Edit size={12} />
-                              আপডেট
-                            </button>
+                            {isAdmin ? (
+                              <button
+                                onClick={() => {
+                                  setSelectedClaim(c)
+                                  setClaimUpdateData({
+                                    status: c.status,
+                                    resolution: c.resolution || '',
+                                    cost: Number(c.cost || 0),
+                                  })
+                                  setUpdateClaimModalOpen(true)
+                                }}
+                                className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] rounded-lg border border-indigo-200 flex items-center gap-1 mx-auto cursor-pointer"
+                              >
+                                <Edit size={12} />
+                                আপডেট
+                              </button>
+                            ) : (
+                              <span className="text-[10px] font-bold text-slate-400">শুধু অ্যাডমিন</span>
+                            )}
                           </td>
                         </tr>
                       )
@@ -777,21 +782,23 @@ export default function WarrantyPage() {
                         </td>
                         <td className="py-3 px-4 text-center">
                           <div className="flex items-center justify-center gap-1.5">
-                            <button
-                              onClick={() => {
-                                setSelectedRepair(r)
-                                setRepairUpdateData({
-                                  status: r.status,
-                                  diagnosis: r.diagnosis || '',
-                                  actualCost: Number(r.actualCost || r.estimatedCost || 0),
-                                  notes: r.notes || '',
-                                })
-                                setUpdateServiceModalOpen(true)
-                              }}
-                              className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] rounded-lg border border-indigo-200 cursor-pointer"
-                            >
-                              আপডেট
-                            </button>
+                            {isAdmin && (
+                              <button
+                                onClick={() => {
+                                  setSelectedRepair(r)
+                                  setRepairUpdateData({
+                                    status: r.status,
+                                    diagnosis: r.diagnosis || '',
+                                    actualCost: Number(r.actualCost || r.estimatedCost || 0),
+                                    notes: r.notes || '',
+                                  })
+                                  setUpdateServiceModalOpen(true)
+                                }}
+                                className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] rounded-lg border border-indigo-200 cursor-pointer"
+                              >
+                                আপডেট
+                              </button>
+                            )}
                             <button
                               title="সার্ভিস স্লিপ প্রিন্ট"
                               onClick={() => {

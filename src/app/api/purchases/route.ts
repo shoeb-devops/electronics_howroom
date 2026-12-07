@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 import { processPurchase } from '@/lib/inventorySales'
 import { generateReference } from '@/lib/utils'
 import { createBalancedJournalEntry } from '@/lib/accounting'
 
 export async function GET() {
   try {
+    const auth = await requireAuthorized({ module: 'purchases' })
+    if (!auth.ok) return auth.response
+
     const [purchases, suppliers, products] = await Promise.all([
       prisma.purchase.findMany({
         include: {
@@ -95,11 +99,14 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'purchases', requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action } = body
 
     const branch = await prisma.branch.findFirst({ where: { isMain: true } })
-    const user = await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN' } }) || await prisma.user.findFirst()
+    const user = auth.user
     const cashAcc = await prisma.cashAccount.findFirst({
       where: body.paymentMethod === 'BANK' ? { type: 'BANK' } : { type: 'CASH' },
     })
@@ -243,8 +250,8 @@ export async function POST(req: NextRequest) {
     // Default Action: Process Purchase / Stock-In
     const result = await processPurchase({
       supplierId: body.supplierId,
-      branchId: body.branchId || branch?.id!,
-      userId: body.userId || user?.id!,
+      branchId: body.branchId || auth.user.branchId || branch?.id!,
+      userId: auth.user.id,
       items: body.items,
       paidAmount: Number(body.paidAmount || 0),
       paymentMethod: body.paymentMethod || 'CASH',

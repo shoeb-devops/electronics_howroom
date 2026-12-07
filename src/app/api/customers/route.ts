@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 import { generateReference } from '@/lib/utils'
 import { createBalancedJournalEntry } from '@/lib/accounting'
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ anyModule: ['customers', 'pos', 'installments'] })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(req.url)
     const search = searchParams.get('search')
 
@@ -106,6 +110,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ anyModule: ['customers', 'pos'], requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const customer = await prisma.customer.create({
       data: {
@@ -145,12 +152,15 @@ export async function PATCH(req: NextRequest) {
 
     // Action 1: Collect Due Payment from Customer
     if (action === 'COLLECT_DUE') {
+      const auth = await requireAuthorized({ module: 'customers', requireCreate: true })
+      if (!auth.ok) return auth.response
+
       const payAmount = Number(body.amount || 0)
       if (payAmount <= 0) {
         return NextResponse.json({ error: 'সঠিক টাকার পরিমাণ দিন' }, { status: 400 })
       }
 
-      const user = await prisma.user.findFirst()
+      const user = auth.user
       const cashAcc = await prisma.cashAccount.findFirst({
         where: body.paymentMethod === 'BANK' ? { type: 'BANK' } : { type: 'CASH' },
       })
@@ -262,8 +272,11 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: true, data: result })
     }
 
-    // Action 2: Edit Customer Details
+    // Action 2: Edit Customer Details (Strictly Admin Only)
     if (action === 'EDIT_CUSTOMER') {
+      const auth = await requireAuthorized({ requireEdit: true })
+      if (!auth.ok) return auth.response
+
       const updatedCustomer = await prisma.customer.update({
         where: { id: customerId },
         data: {
@@ -306,6 +319,9 @@ export async function PATCH(req: NextRequest) {
 
       return NextResponse.json({ success: true, data: updatedCustomer })
     }
+
+    const auth = await requireAuthorized({ requireEdit: true })
+    if (!auth.ok) return auth.response
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })
   } catch (err: any) {

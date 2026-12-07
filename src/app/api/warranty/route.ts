@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 import { generateReference } from '@/lib/utils'
 
 export async function GET() {
   try {
+    const auth = await requireAuthorized({ module: 'warranty' })
+    if (!auth.ok) return auth.response
+
     const [warranties, claims, repairs] = await Promise.all([
       prisma.warranty.findMany({
         include: {
@@ -62,6 +66,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'warranty', requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action } = body
 
@@ -131,6 +138,9 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ requireEdit: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action } = body
 

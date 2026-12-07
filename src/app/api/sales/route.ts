@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 import { processSale } from '@/lib/inventorySales'
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'pos' })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(req.url)
     const type = searchParams.get('type')
     const customerId = searchParams.get('customerId')
@@ -36,17 +40,19 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'pos', requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
 
-    // Fallback branch and user if not provided
+    // Fallback branch and cash account if not provided
     const branch = await prisma.branch.findFirst({ where: { isMain: true } })
-    const user = await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN' } })
     const cashAcc = await prisma.cashAccount.findFirst({ where: { type: 'CASH' } })
 
     const result = await processSale({
       customerId: body.customerId,
-      branchId: body.branchId || branch?.id!,
-      userId: body.userId || user?.id!,
+      branchId: body.branchId || auth.user.branchId || branch?.id!,
+      userId: auth.user.id,
       saleType: body.saleType,
       items: body.items,
       discount: body.discount || 0,

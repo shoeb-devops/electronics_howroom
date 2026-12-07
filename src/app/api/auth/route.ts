@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { verifyPassword, createToken, getSession } from '@/lib/auth'
 import { seedDatabase } from '@/lib/seedDatabase'
+import { resolveEffectivePermissions } from '@/lib/roles'
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
     const session = await getSession()
     if (!session) {
@@ -17,16 +18,22 @@ export async function GET() {
         username: true,
         fullName: true,
         role: true,
+        permissions: true,
         isActive: true,
+        branchId: true,
         branch: { select: { name: true } },
       },
     })
 
     if (!user || !user.isActive) {
-      return NextResponse.json({ authenticated: false }, { status: 401 })
+      const res = NextResponse.json({ authenticated: false }, { status: 401 })
+      res.cookies.delete('auth-token')
+      return res
     }
 
-    return NextResponse.json({
+    const effective = resolveEffectivePermissions(user.role, user.permissions)
+
+    const response = NextResponse.json({
       authenticated: true,
       user: {
         id: user.id,
@@ -34,8 +41,33 @@ export async function GET() {
         fullName: user.fullName,
         role: user.role,
         branch: user.branch?.name || 'Main Outlet',
+        permissions: effective,
       },
     })
+
+    // Refresh token seamlessly if Admin updated this user's role or modules
+    const modulesChanged =
+      JSON.stringify(session.modules || []) !== JSON.stringify(effective.modules)
+    if (session.role !== user.role || modulesChanged) {
+      const freshToken = await createToken({
+        userId: user.id,
+        username: user.username,
+        role: user.role,
+        branchId: user.branchId || undefined,
+        modules: effective.modules,
+      })
+      const isHttps =
+        req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https'
+      response.cookies.set('auth-token', freshToken, {
+        httpOnly: true,
+        secure: isHttps,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 60 * 60 * 24,
+      })
+    }
+
+    return response
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Server error' }, { status: 500 })
   }
@@ -74,11 +106,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'ভুল ইউজারনেম বা পাসওয়ার্ড' }, { status: 401 })
     }
 
+    const effective = resolveEffectivePermissions(user.role, user.permissions)
+
     const token = await createToken({
       userId: user.id,
       username: user.username,
       role: user.role,
       branchId: user.branchId || undefined,
+      modules: effective.modules,
     })
 
     await prisma.user.update({
@@ -94,6 +129,7 @@ export async function POST(req: NextRequest) {
         fullName: user.fullName,
         role: user.role,
         branch: user.branch?.name,
+        permissions: effective,
       },
     })
 

@@ -1,5 +1,5 @@
 import { SignJWT, jwtVerify } from 'jose'
-import { canAccessRoute } from './roles'
+import { canAccessRoute, type ModuleKey } from './roles'
 
 export { canAccessRoute }
 
@@ -12,6 +12,7 @@ export interface JWTPayload {
   username: string
   role: string
   branchId?: string
+  modules?: ModuleKey[]
 }
 
 export async function createToken(payload: JWTPayload): Promise<string> {

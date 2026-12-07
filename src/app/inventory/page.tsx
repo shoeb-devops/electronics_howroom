@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import DashboardShell from '@/components/layout/DashboardShell'
+import DashboardShell, { useAuthPermissions } from '@/components/layout/DashboardShell'
 import {
   Package,
   Search,
@@ -21,6 +21,7 @@ import {
 import * as XLSX from 'xlsx'
 
 export default function InventoryPage() {
+  const { isAdmin } = useAuthPermissions()
   const [products, setProducts] = useState<any[]>([])
   const [brandsList, setBrandsList] = useState<any[]>([])
   const [categoriesList, setCategoriesList] = useState<any[]>([])
@@ -487,62 +488,70 @@ export default function InventoryPage() {
                     </td>
                     <td className="py-3 px-4 text-center">
                       <div className="flex items-center justify-center gap-1">
-                        {/* Quick Stock-In */}
-                        <button
-                          title="স্টক বৃদ্ধি করুন"
-                          onClick={() => {
-                            setSelectedProductForStock(item)
-                            setStockInData({
-                              quantity: 1,
-                              unitCost: item.purchasePrice,
-                              serialsText: '',
-                              reason: 'চালান থেকে স্টক যোগ',
-                            })
-                            setStockInModalOpen(true)
-                          }}
-                          className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition-all font-bold text-[11px] flex items-center gap-1"
-                        >
-                          <Plus size={13} />
-                          <span>স্টক যোগ</span>
-                        </button>
+                        {isAdmin ? (
+                          <>
+                            {/* Quick Stock-In */}
+                            <button
+                              title="স্টক বৃদ্ধি করুন"
+                              onClick={() => {
+                                setSelectedProductForStock(item)
+                                setStockInData({
+                                  quantity: 1,
+                                  unitCost: item.purchasePrice,
+                                  serialsText: '',
+                                  reason: 'চালান থেকে স্টক যোগ',
+                                })
+                                setStockInModalOpen(true)
+                              }}
+                              className="p-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition-all font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus size={13} />
+                              <span>স্টক যোগ</span>
+                            </button>
 
-                        {/* Adjust / Damage */}
-                        <button
-                          title="ড্যামেজ বা নষ্ট স্টক প্রত্যাহার"
-                          onClick={() => {
-                            setSelectedProductForAdjust(item)
-                            setAdjustData({
-                              adjustmentType: 'DAMAGE',
-                              quantity: 1,
-                              serialId: item.allSerials?.find((s: any) => s.status === 'IN_STOCK')?.id || '',
-                              reason: 'পরিবহনে ড্যামেজ / নষ্ট',
-                            })
-                            setAdjustModalOpen(true)
-                          }}
-                          disabled={item.stockQuantity === 0}
-                          className="p-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 rounded-lg border border-rose-200 transition-all font-bold text-[11px] flex items-center gap-1"
-                        >
-                          <ShieldAlert size={13} />
-                          <span>ড্যামেজ</span>
-                        </button>
+                            {/* Adjust / Damage */}
+                            <button
+                              title="ড্যামেজ বা নষ্ট স্টক প্রত্যাহার"
+                              onClick={() => {
+                                setSelectedProductForAdjust(item)
+                                setAdjustData({
+                                  adjustmentType: 'DAMAGE',
+                                  quantity: 1,
+                                  serialId: item.allSerials?.find((s: any) => s.status === 'IN_STOCK')?.id || '',
+                                  reason: 'পরিবহনে ড্যামেজ / নষ্ট',
+                                })
+                                setAdjustModalOpen(true)
+                              }}
+                              disabled={item.stockQuantity === 0}
+                              className="p-1.5 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40 rounded-lg border border-rose-200 transition-all font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                            >
+                              <ShieldAlert size={13} />
+                              <span>ড্যামেজ</span>
+                            </button>
 
-                        {/* Edit Price / Info */}
-                        <button
-                          title="তথ্য ও দাম পরিবর্তন"
-                          onClick={() => {
-                            setSelectedProductForEdit(item)
-                            setEditData({
-                              name: item.name,
-                              sellingPrice: item.sellingPrice,
-                              purchasePrice: item.purchasePrice,
-                              warrantyMonths: item.warrantyMonths,
-                            })
-                            setEditModalOpen(true)
-                          }}
-                          className="p-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-all"
-                        >
-                          <Edit size={13} />
-                        </button>
+                            {/* Edit Price / Info */}
+                            <button
+                              title="তথ্য ও দাম পরিবর্তন"
+                              onClick={() => {
+                                setSelectedProductForEdit(item)
+                                setEditData({
+                                  name: item.name,
+                                  sellingPrice: item.sellingPrice,
+                                  purchasePrice: item.purchasePrice,
+                                  warrantyMonths: item.warrantyMonths,
+                                })
+                                setEditModalOpen(true)
+                              }}
+                              className="p-1.5 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-lg transition-all cursor-pointer"
+                            >
+                              <Edit size={13} />
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[10px] font-bold px-2 py-1 rounded bg-slate-100 text-slate-500">
+                            এডিট লকড
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>

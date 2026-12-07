@@ -23,6 +23,7 @@ model User {
   fullName      String
   phone         String?
   role          String   @default("SALES_EXECUTIVE") // SUPER_ADMIN, OWNER, MANAGER, ACCOUNTANT, STORE_MANAGER, SALES_EXECUTIVE, CASHIER, TECHNICIAN
+  permissions   String?  // JSON custom module/action permissions configured by Admin
   isActive      Boolean  @default(true)
   branchId      String?
   branch        Branch?  @relation(fields: [branchId], references: [id])

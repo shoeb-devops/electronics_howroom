@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getTrialBalance, getProfitAndLoss, getBalanceSheet } from '@/lib/accounting'
+import { requireAuthorized } from '@/lib/auth'
 import prisma from '@/lib/prisma'
 
 function parseDateBounds(searchParams: URLSearchParams) {
@@ -13,6 +14,9 @@ function parseDateBounds(searchParams: URLSearchParams) {
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ anyModule: ['reports', 'accounting'] })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(req.url)
     const reportType = searchParams.get('type')
     const { startDate, endDate } = parseDateBounds(searchParams)
@@ -203,6 +207,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'accounting', requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action } = body
 
@@ -214,13 +221,12 @@ export async function POST(req: NextRequest) {
         }, { status: 400 })
       }
 
-      const user = await prisma.user.findFirst()
       const { createBalancedJournalEntry } = await import('@/lib/accounting')
 
       const entry = await createBalancedJournalEntry({
         description,
         type: 'GENERAL',
-        userId: user?.id || 'SYSTEM',
+        userId: auth.user.id,
         items: items.map((i: any) => ({
           accountCode: i.accountCode,
           debit: Number(i.debit || 0),

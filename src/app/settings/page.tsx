@@ -1,7 +1,16 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import DashboardShell from '@/components/layout/DashboardShell'
+import DashboardShell, { useAuthPermissions } from '@/components/layout/DashboardShell'
+import {
+  APP_MODULES,
+  ASSIGNABLE_ROLES,
+  STAFF_ASSIGNABLE_MODULES,
+  getDefaultPermissionsForRole,
+  getRoleDefinition,
+  isAdminRole,
+  type ModuleKey,
+} from '@/lib/roles'
 import {
   Settings,
   Database,
@@ -12,12 +21,21 @@ import {
   Download,
   Plus,
   X,
-  CheckCircle2,
   HardDrive,
   Building2,
+  Lock,
+  Edit3,
+  KeyRound,
+  Search,
+  RotateCcw,
+  Check,
+  ShieldAlert,
+  UserCheck,
+  UserX,
 } from 'lucide-react'
 
 export default function SettingsPage() {
+  const { user: currentAuthUser } = useAuthPermissions()
   const [tab, setTab] = useState<'GENERAL' | 'ACCOUNTS' | 'USERS' | 'BACKUP'>('GENERAL')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -39,6 +57,8 @@ export default function SettingsPage() {
   const [users, setUsers] = useState<any[]>([])
   const [backups, setBackups] = useState<any[]>([])
   const [dbStats, setDbStats] = useState<any>(null)
+  const [staffSearch, setStaffSearch] = useState('')
+  const [staffRoleFilter, setStaffRoleFilter] = useState('ALL')
 
   // Add Cash Account Modal
   const [accModalOpen, setAccModalOpen] = useState(false)
@@ -49,14 +69,31 @@ export default function SettingsPage() {
     balance: 0,
   })
 
-  // Add User Modal
+  // Add / Edit User & Permissions Modal
   const [userModalOpen, setUserModalOpen] = useState(false)
-  const [userForm, setUserForm] = useState({
+  const [editingUser, setEditingUser] = useState<any>(null)
+  const [userForm, setUserForm] = useState<{
+    fullName: string
+    username: string
+    phone: string
+    email: string
+    role: string
+    password: string
+    isActive: boolean
+    modules: ModuleKey[]
+    canCreate: boolean
+    canExport: boolean
+  }>({
     fullName: '',
     username: '',
     phone: '',
+    email: '',
     role: 'SALES_EXECUTIVE',
     password: '',
+    isActive: true,
+    modules: getDefaultPermissionsForRole('SALES_EXECUTIVE').modules,
+    canCreate: true,
+    canExport: false,
   })
 
   const loadSettings = () => {
@@ -159,23 +196,113 @@ export default function SettingsPage() {
     }
   }
 
-  const handleAddUser = async (e: React.FormEvent) => {
+  const openCreateUserModal = () => {
+    const preset = getDefaultPermissionsForRole('SALES_EXECUTIVE')
+    setEditingUser(null)
+    setUserForm({
+      fullName: '',
+      username: '',
+      phone: '',
+      email: '',
+      role: 'SALES_EXECUTIVE',
+      password: '',
+      isActive: true,
+      modules: preset.modules,
+      canCreate: preset.canCreate,
+      canExport: preset.canExport,
+    })
+    setUserModalOpen(true)
+  }
+
+  const openEditUserModal = (u: any) => {
+    const effective = u.effectivePermissions || getDefaultPermissionsForRole(u.role)
+    setEditingUser(u)
+    setUserForm({
+      fullName: u.fullName || '',
+      username: u.username || '',
+      phone: u.phone || '',
+      email: u.email || '',
+      role: u.role || 'SALES_EXECUTIVE',
+      password: '',
+      isActive: Boolean(u.isActive),
+      modules: [...(effective.modules || ['dashboard'])],
+      canCreate: Boolean(effective.canCreate),
+      canExport: Boolean(effective.canExport),
+    })
+    setUserModalOpen(true)
+  }
+
+  const handleRoleChangeInModal = (newRole: string) => {
+    const preset = getDefaultPermissionsForRole(newRole)
+    setUserForm((prev) => ({
+      ...prev,
+      role: newRole,
+      modules: preset.modules,
+      canCreate: preset.canCreate,
+      canExport: preset.canExport,
+    }))
+  }
+
+  const toggleModuleInModal = (modKey: ModuleKey) => {
+    setUserForm((prev) => {
+      const exists = prev.modules.includes(modKey)
+      const nextModules = exists
+        ? prev.modules.filter((m) => m !== modKey)
+        : [...prev.modules, modKey]
+      return {
+        ...prev,
+        modules: nextModules.length > 0 ? nextModules : ['dashboard'],
+      }
+    })
+  }
+
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault()
     setSaving(true)
     try {
+      const isEdit = Boolean(editingUser)
+      const payload = isEdit
+        ? {
+            action: 'EDIT_USER',
+            userId: editingUser.id,
+            fullName: userForm.fullName,
+            username: userForm.username,
+            phone: userForm.phone,
+            email: userForm.email,
+            role: userForm.role,
+            isActive: userForm.isActive,
+            password: userForm.password.trim() ? userForm.password.trim() : undefined,
+            modules: userForm.modules,
+            canCreate: userForm.canCreate,
+            canExport: userForm.canExport,
+          }
+        : {
+            action: 'ADD_USER',
+            fullName: userForm.fullName,
+            username: userForm.username,
+            phone: userForm.phone,
+            email: userForm.email,
+            role: userForm.role,
+            password: userForm.password,
+            modules: userForm.modules,
+            canCreate: userForm.canCreate,
+            canExport: userForm.canExport,
+          }
+
       const res = await fetch('/api/settings', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'ADD_USER',
-          ...userForm,
-        }),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (data.success) {
-        alert('নতুন স্টাফ/ইউজার সফলভাবে তৈরি হয়েছে!')
+        alert(
+          isEdit
+            ? 'স্টাফের তথ্য ও মডিউল পারমিশন সফলভাবে আপডেট হয়েছে!'
+            : 'নতুন স্টাফ/ইউজার ও পারমিশন সফলভাবে তৈরি হয়েছে!'
+        )
         setUserModalOpen(false)
-        setUserForm({ fullName: '', username: '', phone: '', role: 'SALES_EXECUTIVE', password: '' })
+        setEditingUser(null)
         loadSettings()
       } else {
         alert(`ত্রুটি: ${data.error}`)
@@ -200,6 +327,21 @@ export default function SettingsPage() {
       alert(`ত্রুটি: ${data.error}`)
     }
   }
+
+  const filteredUsers = users.filter((u) => {
+    const q = staffSearch.trim().toLowerCase()
+    const matchesSearch =
+      !q ||
+      u.fullName?.toLowerCase().includes(q) ||
+      u.username?.toLowerCase().includes(q) ||
+      u.phone?.toLowerCase().includes(q)
+    const matchesRole = staffRoleFilter === 'ALL' || u.role === staffRoleFilter
+    return matchesSearch && matchesRole
+  })
+
+  const activeUsersCount = users.filter((u) => u.isActive).length
+  const inactiveUsersCount = users.length - activeUsersCount
+  const adminUsersCount = users.filter((u) => isAdminRole(u.role)).length
 
   const formatBytes = (bytes: number) => {
     if (!bytes) return '0 KB'
@@ -428,76 +570,339 @@ export default function SettingsPage() {
         )}
 
         {/* ============================================================
-            TAB 3: STAFF & USERS MANAGEMENT
+            TAB 3: SMART STAFF & ROLES ACCESS CONTROL
         ============================================================ */}
         {tab === 'USERS' && (
-          <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-5 shadow-sm">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  শোরুম স্টাফ ও ইউজার অ্যাক্সেস (Staff & Roles)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  ম্যানেজার, সেলস এক্সিকিউটিভ, ক্যাশিয়ার ও টেকনিশিয়ান অ্যাকাউন্ট নিয়ন্ত্রণ
-                </p>
+          <div className="space-y-6">
+            {/* KPI Summary Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p className="text-[11px] font-bold text-slate-500">মোট স্টাফ অ্যাকাউন্ট</p>
+                <p className="text-2xl font-black text-slate-900 mt-1">{users.length} জন</p>
               </div>
-              <button
-                onClick={() => setUserModalOpen(true)}
-                className="bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer"
-              >
-                <Plus size={15} />
-                নতুন স্টাফ যোগ করুন
-              </button>
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1">
+                  <UserCheck size={13} /> সক্রিয় ইউজার
+                </p>
+                <p className="text-2xl font-black text-emerald-700 mt-1">{activeUsersCount} জন</p>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p className="text-[11px] font-bold text-rose-600 flex items-center gap-1">
+                  <UserX size={13} /> নিষ্ক্রিয় ইউজার
+                </p>
+                <p className="text-2xl font-black text-rose-700 mt-1">{inactiveUsersCount} জন</p>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+                <p className="text-[11px] font-bold text-amber-700 flex items-center gap-1">
+                  <Shield size={13} /> অ্যাডমিন / ওনার
+                </p>
+                <p className="text-2xl font-black text-amber-600 mt-1">{adminUsersCount} জন</p>
+              </div>
             </div>
 
-            <div className="overflow-x-auto border border-slate-200 rounded-xl">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-white font-bold uppercase text-[11px]">
-                  <tr>
-                    <th className="py-2.5 px-4">নাম</th>
-                    <th className="py-2.5 px-4">ইউজারনেম</th>
-                    <th className="py-2.5 px-4">মোবাইল</th>
-                    <th className="py-2.5 px-4">পদবি / রোল</th>
-                    <th className="py-2.5 px-4 text-center">অবস্থা</th>
-                    <th className="py-2.5 px-4 text-center">অ্যাকশন</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {users.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-4 font-bold text-slate-900">{u.fullName}</td>
-                      <td className="py-2.5 px-4 font-mono text-indigo-700">{u.username}</td>
-                      <td className="py-2.5 px-4 text-slate-600">{u.phone || '-'}</td>
-                      <td className="py-2.5 px-4">
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
-                          {u.role}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-center">
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            u.isActive
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-rose-100 text-rose-800'
-                          }`}
-                        >
-                          {u.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-center">
-                        {u.role !== 'SUPER_ADMIN' && (
-                          <button
-                            onClick={() => handleToggleUser(u.id)}
-                            className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
-                          >
-                            {u.isActive ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+            {/* Admin-Only Policy Banner */}
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3 text-xs text-amber-950">
+              <ShieldAlert size={18} className="text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-black text-amber-900">
+                  অ্যাডমিন কন্ট্রোল ও এডিট সুরক্ষা নীতি (Strict Role & Edit Lock)
+                </p>
+                <p className="text-[11px] text-amber-800 mt-0.5 leading-relaxed">
+                  এখান থেকে অ্যাডমিন প্রতিটি স্টাফের মডিউল অ্যাক্সেস, নতুন এন্ট্রি করার ক্ষমতা (Create/View-Only), রিপোর্ট এক্সপোর্ট ও পাসওয়ার্ড নির্ধারণ বা এডিট করতে পারবেন।{' '}
+                  <span className="font-bold underline">
+                    অ্যাডমিন ছাড়া অন্য কোনো রোল (Manager, Sales, Cashier, Accountant, Store Manager বা Technician) কোনো তথ্য এডিট, আপডেট, স্টক সমন্বয়, খরচ বাতিল বা সেটিংস পরিবর্তন করতে পারবেন না।
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {/* Staff Management Table Card */}
+            <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    শোরুম স্টাফ ও ইউজার অ্যাক্সেস (Staff & Roles)
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    প্রতিটি স্টাফের জন্য আলাদা মডিউল, কাজের সীমা ও রোল নিয়ন্ত্রণ করুন
+                  </p>
+                </div>
+                <button
+                  onClick={openCreateUserModal}
+                  className="bg-amber-400 hover:bg-amber-500 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+                >
+                  <Plus size={15} />
+                  নতুন স্টাফ যোগ করুন
+                </button>
+              </div>
+
+              {/* Search & Role Filter */}
+              <div className="flex flex-col sm:flex-row gap-3 text-xs">
+                <div className="relative flex-1">
+                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="নাম, ইউজারনেম বা মোবাইল দিয়ে খুঁজুন..."
+                    value={staffSearch}
+                    onChange={(e) => setStaffSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-200 font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"
+                  />
+                </div>
+                <select
+                  value={staffRoleFilter}
+                  onChange={(e) => setStaffRoleFilter(e.target.value)}
+                  className="px-3 py-2 rounded-lg border border-slate-200 font-bold bg-white text-slate-700"
+                >
+                  <option value="ALL">সকল পদবি / রোল</option>
+                  <option value="SUPER_ADMIN">Super Admin</option>
+                  {ASSIGNABLE_ROLES.map((r) => (
+                    <option key={r.key} value={r.key}>
+                      {r.label} ({r.labelBn})
+                    </option>
                   ))}
-                </tbody>
-              </table>
+                </select>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-900 text-white font-bold uppercase text-[11px]">
+                    <tr>
+                      <th className="py-3 px-4">স্টাফ ও যোগাযোগ</th>
+                      <th className="py-3 px-4">পদবি / রোল</th>
+                      <th className="py-3 px-4">অনুমোদিত মডিউল ও পারমিশন</th>
+                      <th className="py-3 px-4 text-center">অবস্থা</th>
+                      <th className="py-3 px-4 text-center">অ্যাকশন</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {filteredUsers.map((u) => {
+                      const roleDef = getRoleDefinition(u.role)
+                      const eff = u.effectivePermissions || getDefaultPermissionsForRole(u.role)
+                      const isSelf = currentAuthUser?.id === u.id
+                      const adminUser = isAdminRole(u.role)
+                      const mods: ModuleKey[] = eff.modules || []
+
+                      return (
+                        <tr key={u.id} className="hover:bg-slate-50/80 align-top">
+                          <td className="py-3 px-4">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-full bg-slate-900 text-amber-400 flex items-center justify-center font-black text-xs shrink-0">
+                                {(u.fullName || 'U').charAt(0).toUpperCase()}
+                              </div>
+                              <div>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="font-bold text-slate-900">{u.fullName}</span>
+                                  {isSelf && (
+                                    <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">
+                                      আপনি
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                                  <span className="font-mono font-bold text-indigo-700">@{u.username}</span>
+                                  {u.phone && <span>• {u.phone}</span>}
+                                </div>
+                                {u.lastLogin && (
+                                  <p className="text-[10px] text-slate-400 mt-0.5">
+                                    শেষ লগইন: {new Date(u.lastLogin).toLocaleString('en-GB')}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-black px-2.5 py-1 rounded-full border ${roleDef.badgeClass}`}
+                            >
+                              {adminUser ? <Shield size={11} /> : null}
+                              {roleDef.label}
+                            </span>
+                            <p className="text-[10px] text-slate-500 mt-1 font-medium">{roleDef.labelBn}</p>
+                          </td>
+
+                          <td className="py-3 px-4">
+                            {adminUser ? (
+                              <div className="space-y-1">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                  ✓ সকল মডিউল ({APP_MODULES.length}টি) ও পূর্ণ এডিট অধিকার
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="space-y-1.5">
+                                <div className="flex flex-wrap gap-1">
+                                  {mods.slice(0, 5).map((mk) => {
+                                    const m = APP_MODULES.find((item) => item.key === mk)
+                                    return (
+                                      <span
+                                        key={mk}
+                                        className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200"
+                                      >
+                                        {m?.shortLabel || mk}
+                                      </span>
+                                    )
+                                  })}
+                                  {mods.length > 5 && (
+                                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                                      +{mods.length - 5} আরও
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                                  {eff.isCustom && (
+                                    <span className="font-bold px-1.5 py-0.5 rounded bg-purple-100 text-purple-800">
+                                      কাস্টম সেটিং
+                                    </span>
+                                  )}
+                                  <span
+                                    className={`font-bold px-1.5 py-0.5 rounded ${
+                                      eff.canCreate
+                                        ? 'bg-blue-50 text-blue-700'
+                                        : 'bg-slate-100 text-slate-600'
+                                    }`}
+                                  >
+                                    {eff.canCreate ? '✓ ভিউ + এন্ট্রি' : '👁 শুধু ভিউ'}
+                                  </span>
+                                  {eff.canExport && (
+                                    <span className="font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">
+                                      ✓ এক্সপোর্ট
+                                    </span>
+                                  )}
+                                  <span className="inline-flex items-center gap-0.5 font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-700">
+                                    <Lock size={9} /> এডিট লকড
+                                  </span>
+                                </div>
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-4 text-center">
+                            <span
+                              className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${
+                                u.isActive
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {u.isActive ? 'সক্রিয়' : 'নিষ্ক্রিয়'}
+                            </span>
+                          </td>
+
+                          <td className="py-3 px-4 text-center">
+                            <div className="flex items-center justify-center gap-2">
+                              <button
+                                onClick={() => openEditUserModal(u)}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+                              >
+                                <Edit3 size={12} />
+                                এডিট ও পারমিশন
+                              </button>
+                              {u.role !== 'SUPER_ADMIN' && !isSelf && (
+                                <button
+                                  onClick={() => handleToggleUser(u.id)}
+                                  className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg border cursor-pointer ${
+                                    u.isActive
+                                      ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
+                                      : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                                  }`}
+                                >
+                                  {u.isActive ? 'নিষ্ক্রিয় করুন' : 'সক্রিয় করুন'}
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Role Default Permission Reference Matrix */}
+            <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-sm">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                  <Shield size={16} className="text-amber-500" />
+                  রোল অনুযায়ী অনুমোদিত মডিউল ও কাজের সীমা (Role Permission Matrix)
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  নতুন স্টাফ তৈরি করলে এই ডিফল্ট পারমিশন লোড হয়; এডিট বাটনে গিয়ে আপনি যেকোনো স্টাফের জন্য কাস্টম মডিউল পরিবর্তন করতে পারবেন
+                </p>
+              </div>
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="bg-slate-100 text-slate-700 font-black">
+                    <tr>
+                      <th className="py-2.5 px-3">রোল / পদবি</th>
+                      <th className="py-2.5 px-3">অনুমোদিত মডিউল</th>
+                      <th className="py-2.5 px-3 text-center">নতুন এন্ট্রি</th>
+                      <th className="py-2.5 px-3 text-center">রিপোর্ট এক্সপোর্ট</th>
+                      <th className="py-2.5 px-3 text-center">তথ্য এডিট / আপডেট</th>
+                      <th className="py-2.5 px-3 text-center">সেটিংস ও ব্যাকআপ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {ASSIGNABLE_ROLES.map((r) => (
+                      <tr key={r.key} className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
+                          <div>{r.label}</div>
+                          <div className="text-[10px] font-normal text-slate-500">{r.labelBn}</div>
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <div className="flex flex-wrap gap-1">
+                            {r.isAdmin ? (
+                              <span className="font-bold text-emerald-700">সকল মডিউল (পূর্ণ অ্যাক্সেস)</span>
+                            ) : (
+                              r.defaultPermissions.modules.map((mk) => {
+                                const mod = APP_MODULES.find((item) => item.key === mk)
+                                return (
+                                  <span
+                                    key={mk}
+                                    className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold"
+                                  >
+                                    {mod?.shortLabel || mk}
+                                  </span>
+                                )
+                              })
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-bold">
+                          {r.defaultPermissions.canCreate ? (
+                            <span className="text-emerald-700">✓ অনুমোদিত</span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-bold">
+                          {r.defaultPermissions.canExport ? (
+                            <span className="text-emerald-700">✓ অনুমোদিত</span>
+                          ) : (
+                            <span className="text-slate-400">সীমিত</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-bold">
+                          {r.isAdmin ? (
+                            <span className="text-emerald-700">✓ পূর্ণ অনুমতি</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-rose-600">
+                              <Lock size={11} /> লকড (Admin Only)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-center font-bold">
+                          {r.isAdmin ? (
+                            <span className="text-emerald-700">✓ পূর্ণ অনুমতি</span>
+                          ) : (
+                            <span className="text-rose-600">✕ বন্ধ</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
@@ -687,29 +1092,48 @@ export default function SettingsPage() {
         )}
 
         {/* ============================================================
-            ADD STAFF/USER MODAL
+            SMART ADD / EDIT STAFF & PERMISSIONS MODAL
         ============================================================ */}
         {userModalOpen && (
-          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-            <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+            <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-5 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-                <h3 className="text-base font-bold text-slate-900">নতুন স্টাফ অ্যাকাউন্ট তৈরি</h3>
-                <button onClick={() => setUserModalOpen(false)} className="text-slate-400">
+                <div>
+                  <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                    <Shield size={18} className="text-amber-500" />
+                    {editingUser
+                      ? `স্টাফ ও পারমিশন এডিট (${editingUser.fullName})`
+                      : 'নতুন স্টাফ অ্যাকাউন্ট ও মডিউল অ্যাক্সেস নির্ধারণ'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    মডিউল অ্যাক্সেস, নতুন এন্ট্রি ক্ষমতা ও পাসওয়ার্ড সেট করুন
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setUserModalOpen(false)
+                    setEditingUser(null)
+                  }}
+                  className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
                   <X size={20} />
                 </button>
               </div>
-              <form onSubmit={handleAddUser} className="space-y-3 text-xs">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">পূর্ণ নাম *</label>
-                  <input
-                    type="text"
-                    required
-                    value={userForm.fullName}
-                    onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
-                    className="w-full p-2.5 rounded-lg border border-slate-300 font-semibold"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
+
+              <form onSubmit={handleSaveUser} className="space-y-4 text-xs">
+                {/* Basic Info Grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">পূর্ণ নাম *</label>
+                    <input
+                      type="text"
+                      required
+                      value={userForm.fullName}
+                      onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
+                      placeholder="যেমন: মো. রাশেদ খান"
+                      className="w-full p-2.5 rounded-lg border border-slate-300 font-semibold"
+                    />
+                  </div>
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">ইউজারনেম *</label>
                     <input
@@ -717,6 +1141,7 @@ export default function SettingsPage() {
                       required
                       value={userForm.username}
                       onChange={(e) => setUserForm({ ...userForm, username: e.target.value })}
+                      placeholder="rashed_sales"
                       className="w-full p-2.5 rounded-lg border border-slate-300 font-mono"
                     />
                   </div>
@@ -726,42 +1151,222 @@ export default function SettingsPage() {
                       type="text"
                       value={userForm.phone}
                       onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                      placeholder="017XX-XXXXXX"
                       className="w-full p-2.5 rounded-lg border border-slate-300"
                     />
                   </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">পদবি (Role)</label>
+                    <label className="block font-bold text-slate-700 mb-1">ইমেইল (ঐচ্ছিক)</label>
+                    <input
+                      type="email"
+                      value={userForm.email}
+                      onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                      placeholder="staff@sultanshowroom.com"
+                      className="w-full p-2.5 rounded-lg border border-slate-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">পদবি / রোল *</label>
                     <select
                       value={userForm.role}
-                      onChange={(e) => setUserForm({ ...userForm, role: e.target.value })}
-                      className="w-full p-2.5 rounded-lg border border-slate-300 font-bold bg-white"
+                      disabled={editingUser?.role === 'SUPER_ADMIN'}
+                      onChange={(e) => handleRoleChangeInModal(e.target.value)}
+                      className="w-full p-2.5 rounded-lg border border-slate-300 font-bold bg-white disabled:bg-slate-100"
                     >
-                      <option value="MANAGER">Manager</option>
-                      <option value="ACCOUNTANT">Accountant</option>
-                      <option value="SALES_EXECUTIVE">Sales Executive</option>
-                      <option value="CASHIER">Cashier</option>
-                      <option value="TECHNICIAN">Technician</option>
+                      {editingUser?.role === 'SUPER_ADMIN' && (
+                        <option value="SUPER_ADMIN">Super Admin (সুপার অ্যাডমিন)</option>
+                      )}
+                      {ASSIGNABLE_ROLES.map((r) => (
+                        <option key={r.key} value={r.key}>
+                          {r.label} — {r.labelBn}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">পাসওয়ার্ড *</label>
+                    <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1">
+                      <KeyRound size={12} />
+                      {editingUser ? 'নতুন পাসওয়ার্ড (রিসেট করতে চাইলে)' : 'পাসওয়ার্ড *'}
+                    </label>
                     <input
                       type="password"
-                      required
-                      minLength={4}
+                      required={!editingUser}
+                      minLength={editingUser && !userForm.password ? undefined : 4}
                       value={userForm.password}
                       onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
+                      placeholder={editingUser ? 'অপরিবর্তিত রাখতে ফাঁকা রাখুন' : 'কমপক্ষে ৪ অক্ষর'}
                       className="w-full p-2.5 rounded-lg border border-slate-300"
                     />
                   </div>
                 </div>
+
+                {/* Role Description */}
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-slate-800">
+                      {getRoleDefinition(userForm.role).labelBn}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {getRoleDefinition(userForm.role).description}
+                    </p>
+                  </div>
+                  {editingUser && editingUser.role !== 'SUPER_ADMIN' && editingUser.id !== currentAuthUser?.id && (
+                    <label className="flex items-center gap-2 shrink-0 cursor-pointer font-bold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={userForm.isActive}
+                        onChange={(e) => setUserForm({ ...userForm, isActive: e.target.checked })}
+                        className="w-4 h-4 accent-emerald-600"
+                      />
+                      <span>অ্যাকাউন্ট সক্রিয়</span>
+                    </label>
+                  )}
+                </div>
+
+                {/* Granular Module & Action Permissions */}
+                {isAdminRole(userForm.role) ? (
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
+                    <p className="font-black flex items-center gap-1.5">
+                      <Check size={16} className="text-emerald-600" />
+                      অ্যাডমিন / ওনার পূর্ণ অ্যাক্সেস সক্রিয়
+                    </p>
+                    <p className="text-[11px] text-emerald-800">
+                      এই অ্যাকাউন্টটি শোরুমের সকল ১১টি মডিউল, স্টাফ পারমিশন, ডাটাবেস ব্যাকআপ এবং যেকোনো তথ্য এডিট ও আপডেট করার পূর্ণ ক্ষমতা রাখে।
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4 border border-slate-200 rounded-xl p-4 bg-slate-50/50">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-black text-slate-900">
+                          মডিউল অ্যাক্সেস নির্ধারণ ({userForm.modules.length}/{STAFF_ASSIGNABLE_MODULES.length} টি)
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          স্টাফ সাইডবারে যে মডিউলগুলো দেখতে ও ব্যবহার করতে পারবে সেগুলো টিক দিন
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleRoleChangeInModal(userForm.role)}
+                          className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw size={11} /> রোল ডিফল্ট
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setUserForm((prev) => ({
+                              ...prev,
+                              modules: STAFF_ASSIGNABLE_MODULES.map((m) => m.key),
+                            }))
+                          }
+                          className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
+                        >
+                          সব মডিউল
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {STAFF_ASSIGNABLE_MODULES.map((mod) => {
+                        const checked = userForm.modules.includes(mod.key)
+                        return (
+                          <label
+                            key={mod.key}
+                            className={`flex items-start gap-2.5 p-2.5 rounded-xl border transition-all cursor-pointer ${
+                              checked
+                                ? 'bg-white border-amber-400 shadow-sm'
+                                : 'bg-slate-100/60 border-slate-200 opacity-75 hover:opacity-100'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleModuleInModal(mod.key)}
+                              className="mt-0.5 w-4 h-4 accent-amber-500"
+                            />
+                            <div className="min-w-0">
+                              <p className="font-bold text-slate-900 leading-tight">{mod.shortLabel}</p>
+                              <p className="text-[10px] text-slate-500 leading-snug mt-0.5">
+                                {mod.description}
+                              </p>
+                            </div>
+                          </label>
+                        )
+                      })}
+
+                      {/* Locked Admin-only Settings module */}
+                      <div className="flex items-start gap-2.5 p-2.5 rounded-xl border border-rose-200 bg-rose-50/70 opacity-85 sm:col-span-2">
+                        <Lock size={14} className="text-rose-600 mt-0.5 shrink-0" />
+                        <div>
+                          <p className="font-bold text-rose-900">
+                            সেটিংস, স্টাফ পারমিশন ও ব্যাকআপ (অ্যাডমিন ছাড়া বন্ধ)
+                          </p>
+                          <p className="text-[10px] text-rose-700">
+                            নিরাপত্তার জন্য নন-অ্যাডমিন স্টাফকে কখনোই সেটিংস বা স্টাফ রোল পরিবর্তন অ্যাক্সেস দেওয়া হয় না।
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Action Level Controls */}
+                    <div className="pt-2 border-t border-slate-200 space-y-2">
+                      <p className="font-black text-slate-800">কাজের ক্ষমতা (Action Permissions)</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={userForm.canCreate}
+                            onChange={(e) =>
+                              setUserForm({ ...userForm, canCreate: e.target.checked })
+                            }
+                            className="w-4 h-4 accent-blue-600"
+                          />
+                          <div>
+                            <p className="font-bold text-slate-900">নতুন এন্ট্রি / বিক্রি / কালেকশন</p>
+                            <p className="text-[10px] text-slate-500">
+                              বন্ধ করলে শুধু দেখতে পারবে (View Only)
+                            </p>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={userForm.canExport}
+                            onChange={(e) =>
+                              setUserForm({ ...userForm, canExport: e.target.checked })
+                            }
+                            className="w-4 h-4 accent-emerald-600"
+                          />
+                          <div>
+                            <p className="font-bold text-slate-900">রিপোর্ট Excel / PDF এক্সপোর্ট</p>
+                            <p className="text-[10px] text-slate-500">
+                              ডেটা ডাউনলোড ও প্রিন্ট কপি সংরক্ষণ
+                            </p>
+                          </div>
+                        </label>
+                      </div>
+
+                      <div className="flex items-center gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-[11px] text-rose-800 font-bold">
+                        <Lock size={13} className="shrink-0 text-rose-600" />
+                        <span>
+                          তথ্য এডিট, আপডেট, স্টক সমন্বয় ও খরচ বাতিল: শুধুমাত্র অ্যাডমিন (Admin / Owner) অনুমোদিত — স্টাফের জন্য স্থায়ীভাবে লকড।
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setUserModalOpen(false)}
-                    className="flex-1 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700"
+                    onClick={() => {
+                      setUserModalOpen(false)
+                      setEditingUser(null)
+                    }}
+                    className="flex-1 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 cursor-pointer"
                   >
                     বাতিল
                   </button>
@@ -770,7 +1375,11 @@ export default function SettingsPage() {
                     disabled={saving}
                     className="flex-1 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-slate-950 font-black shadow cursor-pointer"
                   >
-                    তৈরি করুন
+                    {saving
+                      ? 'সংরক্ষণ হচ্ছে...'
+                      : editingUser
+                      ? 'পরিবর্তন ও পারমিশন সেভ করুন'
+                      : 'স্টাফ ও পারমিশন তৈরি করুন'}
                   </button>
                 </div>
               </form>

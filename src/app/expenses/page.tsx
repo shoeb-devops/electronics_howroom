@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import DashboardShell from '@/components/layout/DashboardShell'
+import DashboardShell, { useAuthPermissions } from '@/components/layout/DashboardShell'
 import {
   BadgeDollarSign,
   Plus,
@@ -21,6 +21,7 @@ import {
 import * as XLSX from 'xlsx'
 
 export default function ExpensesPage() {
+  const { isAdmin } = useAuthPermissions()
   const [expenses, setExpenses] = useState<any[]>([])
   const [categories, setCategories] = useState<any[]>([])
   const [cashAccounts, setCashAccounts] = useState<any[]>([])
@@ -531,9 +532,9 @@ export default function ExpensesPage() {
                               <Receipt size={13} />
                             </button>
 
-                            {!isReversed && (
+                            {isAdmin && !isReversed && (
                               <button
-                                title="ভুল এন্ট্রি বাতিল ও রিভার্স করুন"
+                                title="ভুল এন্ট্রি বাতিল ও রিভার্স করুন (শুধু অ্যাডমিন)"
                                 onClick={() => {
                                   setSelectedExpenseForReverse(e)
                                   setReverseReason('ভুল এন্ট্রি সংশোধন')

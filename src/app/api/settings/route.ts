@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { hashPassword } from '@/lib/auth'
+import { hashPassword, requireAuthorized } from '@/lib/auth'
+import {
+  ROLE_DEFINITIONS,
+  isAdminRole,
+  resolveEffectivePermissions,
+  serializePermissions,
+} from '@/lib/roles'
 
 const DEFAULT_SETTINGS: Record<string, { value: string; group: string; description: string }> = {
   showroomName: {
@@ -129,6 +135,9 @@ async function generateJsonSnapshot() {
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ requireAdmin: true })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(req.url)
     const downloadBackup = searchParams.get('downloadBackup')
 
@@ -180,6 +189,7 @@ export async function GET(req: NextRequest) {
           phone: true,
           email: true,
           role: true,
+          permissions: true,
           isActive: true,
           lastLogin: true,
           createdAt: true,
@@ -225,7 +235,18 @@ export async function GET(req: NextRequest) {
           ...c,
           balance: Number(c.balance),
         })),
-        users,
+        users: users.map((u) => ({
+          id: u.id,
+          username: u.username,
+          fullName: u.fullName,
+          phone: u.phone,
+          email: u.email,
+          role: u.role,
+          isActive: u.isActive,
+          lastLogin: u.lastLogin,
+          createdAt: u.createdAt,
+          effectivePermissions: resolveEffectivePermissions(u.role, u.permissions),
+        })),
         backups,
         dbStats: {
           engine: 'PostgreSQL',
@@ -244,6 +265,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ requireAdmin: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action } = body
 
@@ -330,25 +354,49 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'ADD_USER') {
-      const { username, fullName, phone, role, password } = body
+      const { username, fullName, phone, email, role, password, modules, canCreate, canExport } = body
       if (!username || !fullName || !password) {
         return NextResponse.json({ error: 'ইউজারনেম, পূর্ণ নাম ও পাসওয়ার্ড দিন' }, { status: 400 })
       }
+      if (String(password).length < 4) {
+        return NextResponse.json({ error: 'পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে' }, { status: 400 })
+      }
 
-      const existing = await prisma.user.findUnique({ where: { username: String(username).trim() } })
+      const targetRole = String(role || 'SALES_EXECUTIVE')
+      if (!ROLE_DEFINITIONS[targetRole] || targetRole === 'SUPER_ADMIN') {
+        return NextResponse.json({ error: 'সঠিক পদবি / রোল নির্বাচন করুন' }, { status: 400 })
+      }
+
+      const cleanUsername = String(username).trim()
+      const cleanEmail = email ? String(email).trim() : null
+
+      const existing = await prisma.user.findFirst({
+        where: cleanEmail
+          ? { OR: [{ username: cleanUsername }, { email: cleanEmail }] }
+          : { username: cleanUsername },
+      })
       if (existing) {
-        return NextResponse.json({ error: 'এই ইউজারনেম ইতিমধ্যেই ব্যবহৃত হয়েছে' }, { status: 400 })
+        return NextResponse.json({ error: 'এই ইউজারনেম বা ইমেইল ইতিমধ্যেই ব্যবহৃত হয়েছে' }, { status: 400 })
       }
 
       const mainBranch = await prisma.branch.findFirst({ where: { isMain: true } })
       const hashedPassword = await hashPassword(String(password))
 
+      const hasCustomPerms =
+        !isAdminRole(targetRole) &&
+        (Array.isArray(modules) || typeof canCreate === 'boolean' || typeof canExport === 'boolean')
+      const serializedPermissions = hasCustomPerms
+        ? serializePermissions(targetRole, { modules, canCreate, canExport })
+        : null
+
       const user = await prisma.user.create({
         data: {
-          username: String(username).trim(),
+          username: cleanUsername,
           fullName: String(fullName).trim(),
           phone: phone ? String(phone).trim() : null,
-          role: role || 'SALES_EXECUTIVE',
+          email: cleanEmail,
+          role: targetRole,
+          permissions: serializedPermissions,
           password: hashedPassword,
           branchId: mainBranch?.id,
         },
@@ -357,13 +405,182 @@ export async function POST(req: NextRequest) {
           username: true,
           fullName: true,
           phone: true,
+          email: true,
           role: true,
+          permissions: true,
           isActive: true,
           createdAt: true,
         },
       })
 
-      return NextResponse.json({ success: true, data: user }, { status: 201 })
+      await prisma.auditLog.create({
+        data: {
+          userId: auth.user.id,
+          action: 'CREATE',
+          entity: 'User',
+          entityId: user.id,
+          newValues: JSON.stringify({
+            username: user.username,
+            role: user.role,
+            customPermissions: Boolean(serializedPermissions),
+          }),
+        },
+      })
+
+      return NextResponse.json(
+        {
+          success: true,
+          data: {
+            ...user,
+            effectivePermissions: resolveEffectivePermissions(user.role, user.permissions),
+          },
+        },
+        { status: 201 }
+      )
+    }
+
+    if (action === 'EDIT_USER') {
+      const {
+        userId,
+        username,
+        fullName,
+        phone,
+        email,
+        role,
+        password,
+        isActive,
+        modules,
+        canCreate,
+        canExport,
+        resetToDefault,
+      } = body
+
+      if (!userId) {
+        return NextResponse.json({ error: 'User ID আবশ্যক' }, { status: 400 })
+      }
+
+      const target = await prisma.user.findUnique({ where: { id: String(userId) } })
+      if (!target) {
+        return NextResponse.json({ error: 'স্টাফ অ্যাকাউন্ট পাওয়া যায়নি' }, { status: 404 })
+      }
+
+      const nextRole = role ? String(role) : target.role
+      if (!ROLE_DEFINITIONS[nextRole]) {
+        return NextResponse.json({ error: 'সঠিক পদবি / রোল নির্বাচন করুন' }, { status: 400 })
+      }
+
+      if (target.role === 'SUPER_ADMIN' && nextRole !== 'SUPER_ADMIN') {
+        return NextResponse.json(
+          { error: 'মূল সুপার অ্যাডমিন রোল পরিবর্তন করা যাবে না' },
+          { status: 400 }
+        )
+      }
+
+      if (target.id === auth.user.id && !isAdminRole(nextRole)) {
+        return NextResponse.json(
+          { error: 'নিজের অ্যাডমিন অধিকার সরানো যাবে না' },
+          { status: 400 }
+        )
+      }
+
+      if (typeof isActive === 'boolean' && !isActive) {
+        if (target.role === 'SUPER_ADMIN') {
+          return NextResponse.json(
+            { error: 'সুপার অ্যাডমিন অ্যাকাউন্ট নিষ্ক্রিয় করা যাবে না' },
+            { status: 400 }
+          )
+        }
+        if (target.id === auth.user.id) {
+          return NextResponse.json(
+            { error: 'নিজের সক্রিয় অ্যাকাউন্ট নিষ্ক্রিয় করা যাবে না' },
+            { status: 400 }
+          )
+        }
+      }
+
+      const cleanUsername = username ? String(username).trim() : target.username
+      const cleanEmail = email !== undefined ? (String(email).trim() || null) : target.email
+
+      if (cleanUsername !== target.username) {
+        const dupUser = await prisma.user.findUnique({ where: { username: cleanUsername } })
+        if (dupUser && dupUser.id !== target.id) {
+          return NextResponse.json({ error: 'এই ইউজারনেম ইতিমধ্যেই ব্যবহৃত হয়েছে' }, { status: 400 })
+        }
+      }
+
+      if (cleanEmail && cleanEmail !== target.email) {
+        const dupEmail = await prisma.user.findUnique({ where: { email: cleanEmail } })
+        if (dupEmail && dupEmail.id !== target.id) {
+          return NextResponse.json({ error: 'এই ইমেইল ইতিমধ্যেই ব্যবহৃত হয়েছে' }, { status: 400 })
+        }
+      }
+
+      const updateData: Record<string, any> = {
+        username: cleanUsername,
+        fullName: fullName ? String(fullName).trim() : target.fullName,
+        phone: phone !== undefined ? (String(phone).trim() || null) : target.phone,
+        email: cleanEmail,
+        role: nextRole,
+        isActive: typeof isActive === 'boolean' ? isActive : target.isActive,
+      }
+
+      if (password && String(password).trim().length > 0) {
+        if (String(password).trim().length < 4) {
+          return NextResponse.json({ error: 'নতুন পাসওয়ার্ড কমপক্ষে ৪ অক্ষরের হতে হবে' }, { status: 400 })
+        }
+        updateData.password = await hashPassword(String(password).trim())
+      }
+
+      if (isAdminRole(nextRole) || resetToDefault === true) {
+        updateData.permissions = null
+      } else if (
+        Array.isArray(modules) ||
+        typeof canCreate === 'boolean' ||
+        typeof canExport === 'boolean'
+      ) {
+        const existingPerms = resolveEffectivePermissions(target.role, target.permissions)
+        updateData.permissions = serializePermissions(nextRole, {
+          modules: Array.isArray(modules) ? modules : existingPerms.modules,
+          canCreate: typeof canCreate === 'boolean' ? canCreate : existingPerms.canCreate,
+          canExport: typeof canExport === 'boolean' ? canExport : existingPerms.canExport,
+        })
+      }
+
+      const updated = await prisma.user.update({
+        where: { id: target.id },
+        data: updateData,
+        select: {
+          id: true,
+          username: true,
+          fullName: true,
+          phone: true,
+          email: true,
+          role: true,
+          permissions: true,
+          isActive: true,
+          lastLogin: true,
+          createdAt: true,
+        },
+      })
+
+      await prisma.auditLog.create({
+        data: {
+          userId: auth.user.id,
+          action: 'UPDATE',
+          entity: 'User',
+          entityId: updated.id,
+          oldValues: JSON.stringify({ role: target.role, isActive: target.isActive }),
+          newValues: JSON.stringify({ role: updated.role, isActive: updated.isActive }),
+        },
+      })
+
+      return NextResponse.json({
+        success: true,
+        data: {
+          ...updated,
+          effectivePermissions: resolveEffectivePermissions(updated.role, updated.permissions),
+        },
+      })
     }
 
     if (action === 'TOGGLE_USER') {
@@ -378,13 +595,35 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         )
       }
+      if (target.id === auth.user.id) {
+        return NextResponse.json(
+          { error: 'নিজের সক্রিয় অ্যাকাউন্ট নিষ্ক্রিয় করা যাবে না' },
+          { status: 400 }
+        )
+      }
 
       const updated = await prisma.user.update({
         where: { id: userId },
         data: { isActive: !target.isActive },
+        select: {
+          id: true,
+          username: true,
+          fullName: true,
+          phone: true,
+          email: true,
+          role: true,
+          permissions: true,
+          isActive: true,
+        },
       })
 
-      return NextResponse.json({ success: true, data: updated })
+      return NextResponse.json({
+        success: true,
+        data: {
+          ...updated,
+          effectivePermissions: resolveEffectivePermissions(updated.role, updated.permissions),
+        },
+      })
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })

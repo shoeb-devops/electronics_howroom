@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import DashboardShell from '@/components/layout/DashboardShell'
+import DashboardShell, { useAuthPermissions } from '@/components/layout/DashboardShell'
 import {
   Users,
   Search,
@@ -25,6 +25,7 @@ import {
 import * as XLSX from 'xlsx'
 
 export default function CustomersPage() {
+  const { isAdmin } = useAuthPermissions()
   const [customers, setCustomers] = useState<any[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [filterType, setFilterType] = useState<'ALL' | 'DUE' | 'PAID'>('ALL')
@@ -543,26 +544,28 @@ export default function CustomersPage() {
                         <Send size={13} />
                       </button>
                     )}
-                    <button
-                      title="গ্রাহকের তথ্য এডিট"
-                      onClick={() => {
-                        setSelectedCustomerForEdit(c)
-                        setEditData({
-                          name: c.name,
-                          phone: c.phone,
-                          nid: c.nid || '',
-                          address: c.address || '',
-                          area: c.area || '',
-                          guarantorName: c.guarantor?.name || '',
-                          guarantorPhone: c.guarantor?.phone || '',
-                          guarantorRelation: c.guarantor?.relation || 'ভাই/বন্ধু',
-                        })
-                        setEditModalOpen(true)
-                      }}
-                      className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center transition-all cursor-pointer"
-                    >
-                      <Edit size={13} />
-                    </button>
+                    {isAdmin && (
+                      <button
+                        title="গ্রাহকের তথ্য এডিট (শুধু অ্যাডমিন)"
+                        onClick={() => {
+                          setSelectedCustomerForEdit(c)
+                          setEditData({
+                            name: c.name,
+                            phone: c.phone,
+                            nid: c.nid || '',
+                            address: c.address || '',
+                            area: c.area || '',
+                            guarantorName: c.guarantor?.name || '',
+                            guarantorPhone: c.guarantor?.phone || '',
+                            guarantorRelation: c.guarantor?.relation || 'ভাই/বন্ধু',
+                          })
+                          setEditModalOpen(true)
+                        }}
+                        className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg flex items-center justify-center transition-all cursor-pointer"
+                      >
+                        <Edit size={13} />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 import { createBalancedJournalEntry, reverseJournalEntry } from '@/lib/accounting'
 import { generateReference } from '@/lib/utils'
 
@@ -38,6 +39,8 @@ function resolvePaymentAccountCode(paymentMethod: string): string {
 
 export async function GET() {
   try {
+    const auth = await requireAuthorized({ module: 'expenses' })
+    if (!auth.ok) return auth.response
     const [expenses, categories, cashAccounts] = await Promise.all([
       prisma.expense.findMany({
         include: {
@@ -68,6 +71,9 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'expenses', requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action } = body
 
@@ -91,12 +97,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Default Action: Record new expense atomically
-    const user =
-      (await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN' } })) ||
-      (await prisma.user.findFirst())
-    if (!user) {
-      return NextResponse.json({ error: 'সিস্টেম ইউজার পাওয়া যায়নি' }, { status: 400 })
-    }
+    const user = auth.user
 
     const category = await prisma.expenseCategory.findUnique({
       where: { id: body.categoryId },
@@ -223,6 +224,9 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ requireEdit: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action, expenseId, reason } = body
 
@@ -231,12 +235,7 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: 'Expense ID is required' }, { status: 400 })
       }
 
-      const user =
-        (await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN' } })) ||
-        (await prisma.user.findFirst())
-      if (!user) {
-        return NextResponse.json({ error: 'সিস্টেম ইউজার পাওয়া যায়নি' }, { status: 400 })
-      }
+      const user = auth.user
 
       const result = await prisma.$transaction(async (tx) => {
         const expense = await tx.expense.findUnique({

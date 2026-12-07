@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 import { collectInstallmentPayment, getOverdueInstallments } from '@/lib/installmentEngine'
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'installments' })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(req.url)
     const view = searchParams.get('view')
 
@@ -39,8 +43,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'installments', requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
-    const user = await prisma.user.findFirst({ where: { role: 'SUPER_ADMIN' } })
     const cashAcc = await prisma.cashAccount.findFirst({ where: { type: 'CASH' } })
 
     const result = await collectInstallmentPayment({
@@ -49,7 +55,7 @@ export async function POST(req: NextRequest) {
       amount: body.amount,
       paymentMethod: body.paymentMethod || 'CASH',
       accountId: body.accountId || cashAcc?.id,
-      userId: body.userId || user?.id!,
+      userId: auth.user.id,
       notes: body.notes,
     })
 

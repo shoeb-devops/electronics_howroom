@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { requireAuthorized } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ anyModule: ['inventory', 'pos', 'purchases'] })
+    if (!auth.ok) return auth.response
+
     const { searchParams } = new URL(req.url)
     const brandId = searchParams.get('brandId')
     const categoryId = searchParams.get('categoryId')
@@ -79,6 +83,9 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ module: 'inventory', requireCreate: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const branch = await prisma.branch.findFirst({ where: { isMain: true } })
 
@@ -147,6 +154,9 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   try {
+    const auth = await requireAuthorized({ requireEdit: true })
+    if (!auth.ok) return auth.response
+
     const body = await req.json()
     const { action, productId } = body
 
@@ -155,7 +165,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const branch = await prisma.branch.findFirst({ where: { isMain: true } })
-    const user = await prisma.user.findFirst()
+    const user = auth.user
 
     if (action === 'ADD_STOCK') {
       const quantityToAdd = Number(body.quantity || 0)
