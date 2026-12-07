@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { verifyPassword, createToken, getSession } from '@/lib/auth'
+import { seedDatabase } from '@/lib/seedDatabase'
 
 export async function GET() {
   try {
@@ -46,6 +47,12 @@ export async function POST(req: NextRequest) {
 
     if (!username || !password) {
       return NextResponse.json({ error: 'ইউজারনেম এবং পাসওয়ার্ড দিন' }, { status: 400 })
+    }
+
+    // First-boot auto-seed on an empty PostgreSQL database (Vercel + Neon ready)
+    const userCount = await prisma.user.count()
+    if (userCount === 0) {
+      await seedDatabase(prisma)
     }
 
     const user = await prisma.user.findFirst({
