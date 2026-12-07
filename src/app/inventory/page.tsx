@@ -418,7 +418,7 @@ export default function InventoryPage() {
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-900 text-white font-bold uppercase tracking-wider text-[11px]">
+              <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold uppercase tracking-wider text-[11px]">
                 <tr>
                   <th className="py-3 px-4">কোড / SKU</th>
                   <th className="py-3 px-4">প্রোডাক্ট মডেল ও বিবরণ</th>
@@ -1046,7 +1046,7 @@ export default function InventoryPage() {
               <div className="pt-2 border-t border-slate-200 flex justify-end">
                 <button
                   onClick={() => setSerialsModalOpen(false)}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs"
+                  className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs cursor-pointer"
                 >
                   বন্ধ করুন
                 </button>

@@ -24,6 +24,7 @@ import {
   Menu,
   X,
   Landmark,
+  Store,
 } from 'lucide-react'
 
 export { useAuthPermissions }
@@ -68,37 +69,45 @@ export default function DashboardLayout({ children }: SidebarProps) {
   ]
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-slate-50 text-slate-900 font-sans" suppressHydrationWarning>
+    <div
+      className="flex h-screen w-full overflow-hidden bg-slate-50/90 text-slate-900 font-sans"
+      suppressHydrationWarning
+    >
       {/* Mobile Backdrop */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-[1px] lg:hidden"
           onClick={() => setIsMobileOpen(false)}
         />
       )}
 
-      {/* Sidebar Navigation */}
+      {/* Smart Light Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-slate-900 text-slate-100 flex flex-col transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-white border-r border-slate-200/90 text-slate-800 flex flex-col shadow-xs transition-transform duration-300 ease-in-out lg:static lg:translate-x-0 ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         {/* Brand Header */}
-        <div className="p-5 border-b border-slate-800 flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl font-black text-amber-400 tracking-tight">SULTAN</span>
-              <span className="text-xs bg-amber-400 text-slate-950 font-bold px-2 py-0.5 rounded">
-                ERP
-              </span>
+        <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-white via-indigo-50/40 to-white">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-sm">
+              <Store size={19} />
             </div>
-            <p className="text-xs text-slate-400 font-medium mt-0.5">
-              Electronics Showroom Manager
-            </p>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xl font-black text-slate-900 tracking-tight">SULTAN</span>
+                <span className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 font-black px-2 py-0.5 rounded-md">
+                  ERP
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 font-medium">
+                Electronics Showroom Manager
+              </p>
+            </div>
           </div>
           <button
             onClick={() => setIsMobileOpen(false)}
-            className="lg:hidden text-slate-400 hover:text-white"
+            className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           >
             <X size={20} />
           </button>
@@ -124,34 +133,37 @@ export default function DashboardLayout({ children }: SidebarProps) {
                   key={item.href}
                   href={item.href}
                   onClick={() => setIsMobileOpen(false)}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-semibold transition-colors ${
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] transition-all ${
                     isActive
-                      ? 'bg-amber-400 text-slate-950 shadow-sm'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-200/80 shadow-2xs'
+                      : 'text-slate-600 font-semibold hover:bg-slate-100/80 hover:text-slate-900 border border-transparent'
                   }`}
                 >
-                  <Icon size={18} className={isActive ? 'text-slate-950' : 'text-slate-400'} />
-                  <span>{item.label}</span>
+                  <Icon
+                    size={18}
+                    className={isActive ? 'text-indigo-600' : 'text-slate-400'}
+                  />
+                  <span className="truncate">{item.label}</span>
                 </Link>
               )
             })}
         </nav>
 
-        {/* User Card */}
-        <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-full bg-amber-400/20 text-amber-400 flex items-center justify-center font-bold text-sm">
+        {/* Clean Light User Card */}
+        <div className="p-3.5 border-t border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200 flex items-center justify-center font-black text-sm shrink-0">
               {(currentUser?.fullName || 'S').charAt(0).toUpperCase()}
             </div>
-            <div>
-              <p className="text-xs font-bold text-white">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-900 truncate">
                 {currentUser?.fullName || 'Loading...'}
               </p>
-              <p className="text-[11px] text-amber-400 font-medium">
+              <p className="text-[11px] text-indigo-600 font-bold truncate">
                 {currentUser ? getRoleDisplayName(currentUser.role) : '...'}
               </p>
               {currentUser && (
-                <p className="text-[10px] text-slate-400 mt-0.5">
+                <p className="text-[10px] text-slate-500 truncate mt-0.5">
                   {isAdmin
                     ? 'পূর্ণ এডিট ও সেটিংস ক্ষমতা'
                     : canCreate
@@ -164,7 +176,7 @@ export default function DashboardLayout({ children }: SidebarProps) {
           <button
             onClick={handleLogout}
             title="লগআউট (Logout)"
-            className="p-1.5 text-slate-400 hover:text-rose-400 transition-colors cursor-pointer"
+            className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
           >
             <LogOut size={16} />
           </button>
@@ -173,20 +185,21 @@ export default function DashboardLayout({ children }: SidebarProps) {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        {/* Top Navbar */}
-        <header className="h-16 bg-white border-b border-slate-200 px-6 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+        {/* Top Frosted Light Navbar */}
+        <header className="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-6 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-3">
             <button
               onClick={() => setIsMobileOpen(true)}
-              className="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-md"
+              className="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-lg"
             >
               <Menu size={20} />
             </button>
-            <div className="hidden sm:block">
-              <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">
-                🟢 Live Database: Active
+            <div className="hidden sm:flex items-center gap-2.5">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                Live Database: Active
               </span>
-              <span className="ml-3 text-xs text-slate-500 font-medium">
+              <span className="text-xs text-slate-500 font-medium px-2.5 py-1 rounded-full bg-slate-100/80 border border-slate-200/60">
                 Outlet: {currentUser?.branch || 'Sultan Showroom (Main)'}
               </span>
             </div>
@@ -209,7 +222,7 @@ export default function DashboardLayout({ children }: SidebarProps) {
         </header>
 
         {/* Page Children */}
-        <main className="flex-1 overflow-y-scroll custom-scrollbar p-6 lg:p-8 bg-slate-50">
+        <main className="flex-1 overflow-y-scroll custom-scrollbar p-6 lg:p-8 bg-slate-50/70">
           <div className="max-w-7xl mx-auto">
             {unauthorizedAlert && (
               <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-bold flex items-center justify-between gap-2">

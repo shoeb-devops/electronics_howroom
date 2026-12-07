@@ -484,7 +484,7 @@ export default function WarrantyPage() {
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="max-h-[540px] overflow-y-auto overflow-x-auto custom-scrollbar">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold sticky top-0 z-10">
+                <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold sticky top-0 z-10">
                   <tr>
                     <th className="py-3 px-4">সিরিয়াল নম্বর</th>
                     <th className="py-3 px-4">পণ্য ও ব্র্যান্ড</th>
@@ -610,7 +610,7 @@ export default function WarrantyPage() {
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="max-h-[540px] overflow-y-auto overflow-x-auto custom-scrollbar">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold sticky top-0 z-10">
+                <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold sticky top-0 z-10">
                   <tr>
                     <th className="py-3 px-4">ক্লেইম নং</th>
                     <th className="py-3 px-4">সিরিয়াল ও পণ্য</th>
@@ -705,7 +705,7 @@ export default function WarrantyPage() {
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
             <div className="max-h-[540px] overflow-y-auto overflow-x-auto custom-scrollbar">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold sticky top-0 z-10">
+                <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold sticky top-0 z-10">
                   <tr>
                     <th className="py-3 px-4">টিকিট নং</th>
                     <th className="py-3 px-4">গ্রাহক ও মোবাইল</th>
@@ -1196,7 +1196,7 @@ export default function WarrantyPage() {
                   <p className="text-[10px] text-slate-500">
                     মাল্টি-ব্র্যান্ড ইলেকট্রনিক্স রিটেইল শোরুম ও সার্ভিস সেন্টার • ঢাকা
                   </p>
-                  <span className="inline-block mt-1 bg-slate-900 text-amber-400 font-black text-[10px] px-2.5 py-0.5 rounded">
+                  <span className="inline-block mt-1 bg-indigo-50 text-indigo-700 border border-indigo-200 font-black text-[10px] px-2.5 py-0.5 rounded">
                     {printDocData.type === 'WARRANTY'
                       ? 'WARRANTY CERTIFICATE'
                       : 'SERVICE JOB RECEIPT'}
@@ -1273,7 +1273,7 @@ export default function WarrantyPage() {
                 </button>
                 <button
                   onClick={() => window.print()}
-                  className="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Printer size={15} />
                   প্রিন্ট করুন

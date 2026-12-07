@@ -377,7 +377,7 @@ export default function SettingsPage() {
                 onClick={() => setTab(item.id as any)}
                 className={`text-xs font-bold px-3.5 py-2 rounded-lg flex items-center gap-1.5 transition-all cursor-pointer ${
                   tab === item.id
-                    ? 'bg-slate-900 text-white shadow'
+                    ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
@@ -665,7 +665,7 @@ export default function SettingsPage() {
 
               <div className="overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900 text-white font-bold uppercase text-[11px]">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold uppercase text-[11px]">
                     <tr>
                       <th className="py-3 px-4">স্টাফ ও যোগাযোগ</th>
                       <th className="py-3 px-4">পদবি / রোল</th>
@@ -686,7 +686,7 @@ export default function SettingsPage() {
                         <tr key={u.id} className="hover:bg-slate-50/80 align-top">
                           <td className="py-3 px-4">
                             <div className="flex items-center gap-2.5">
-                              <div className="w-8 h-8 rounded-full bg-slate-900 text-amber-400 flex items-center justify-center font-black text-xs shrink-0">
+                              <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 border border-indigo-200 flex items-center justify-center font-black text-xs shrink-0">
                                 {(u.fullName || 'U').charAt(0).toUpperCase()}
                               </div>
                               <div>
@@ -792,7 +792,7 @@ export default function SettingsPage() {
                             <div className="flex items-center justify-center gap-2">
                               <button
                                 onClick={() => openEditUserModal(u)}
-                                className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs cursor-pointer"
                               >
                                 <Edit3 size={12} />
                                 এডিট ও পারমিশন
@@ -972,7 +972,7 @@ export default function SettingsPage() {
               <h3 className="text-xs font-bold text-slate-800">সাম্প্রতিক ব্যাকআপ লগ (Backup History):</h3>
               <div className="border border-slate-200 rounded-xl overflow-hidden">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900 text-white text-[11px] font-bold">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 text-[11px] font-bold">
                     <tr>
                       <th className="py-2.5 px-4">ফাইলের নাম</th>
                       <th className="py-2.5 px-4">সাইজ</th>

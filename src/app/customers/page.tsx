@@ -919,7 +919,7 @@ export default function CustomersPage() {
                 ) : (
                   <div className="border border-slate-200 rounded-xl overflow-hidden">
                     <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-900 text-white font-bold text-[11px]">
+                      <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold text-[11px]">
                         <tr>
                           <th className="py-2.5 px-3">তারিখ</th>
                           <th className="py-2.5 px-3">মেমো নং</th>
@@ -1013,7 +1013,7 @@ export default function CustomersPage() {
               <div className="pt-2 border-t border-slate-200 flex justify-end">
                 <button
                   onClick={() => setStatementModalOpen(false)}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs cursor-pointer"
                 >
                   বন্ধ করুন
                 </button>
@@ -1115,7 +1115,7 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Printer size={15} />
                   রশিদ প্রিন্ট করুন

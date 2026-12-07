@@ -339,7 +339,7 @@ export default function AccountingPage() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-white font-bold uppercase text-[11px]">
+                <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold uppercase text-[11px]">
                   <tr>
                     <th className="py-3 px-4">হিসাব কোড</th>
                     <th className="py-3 px-4">হিসাবের নাম (Account Title)</th>
@@ -680,7 +680,7 @@ export default function AccountingPage() {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-white font-bold uppercase text-[11px]">
+                <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold uppercase text-[11px]">
                   <tr>
                     <th className="py-3 px-4">কোড</th>
                     <th className="py-3 px-4">হিসাবের নাম (Account Title)</th>

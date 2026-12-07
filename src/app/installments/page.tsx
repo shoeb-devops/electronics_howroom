@@ -348,7 +348,7 @@ export default function InstallmentsPage() {
 
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold">
+                <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold">
                   <tr>
                     <th className="py-3 px-4">গ্রাহকের নাম ও মোবাইল</th>
                     <th className="py-3 px-4">পণ্য ও মেমো</th>
@@ -784,7 +784,7 @@ export default function InstallmentsPage() {
               {/* Installments Table */}
               <div className="flex-1 overflow-y-auto max-h-80 border border-slate-200 rounded-xl">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900 text-white font-bold text-[11px] sticky top-0">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold text-[11px] sticky top-0">
                     <tr>
                       <th className="py-2.5 px-3">কিস্তি</th>
                       <th className="py-2.5 px-3">নির্ধারিত তারিখ</th>
@@ -843,7 +843,7 @@ export default function InstallmentsPage() {
                 </span>
                 <button
                   onClick={() => setScheduleModalOpen(false)}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs"
+                  className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs cursor-pointer"
                 >
                   বন্ধ করুন
                 </button>
@@ -925,7 +925,7 @@ export default function InstallmentsPage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Printer size={15} />
                   রশিদ প্রিন্ট করুন

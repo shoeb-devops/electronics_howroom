@@ -454,7 +454,7 @@ export default function PurchasesPage() {
         {(viewTab === 'PURCHASES' || viewTab === 'DUE') && (
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold">
+              <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold">
                 <tr>
                   <th className="py-3 px-4">চালান রেফারেন্স</th>
                   <th className="py-3 px-4">তারিখ</th>
@@ -1112,7 +1112,7 @@ export default function PurchasesPage() {
                 {/* Items */}
                 <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-slate-900 text-white font-bold text-[10px]">
+                    <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 font-bold text-[10px]">
                       <tr>
                         <th className="py-2 px-2.5">মডেল ও বিবরণ</th>
                         <th className="py-2 px-2.5 text-center">পরিমাণ</th>
@@ -1169,7 +1169,7 @@ export default function PurchasesPage() {
                 </button>
                 <button
                   onClick={() => window.print()}
-                  className="flex-1 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="flex-1 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Printer size={15} />
                   ভাউচার প্রিন্ট করুন
@@ -1268,7 +1268,7 @@ export default function PurchasesPage() {
               <div className="pt-2 border-t border-slate-200 flex justify-end">
                 <button
                   onClick={() => setStatementModalOpen(false)}
-                  className="px-5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs cursor-pointer"
                 >
                   বন্ধ করুন
                 </button>

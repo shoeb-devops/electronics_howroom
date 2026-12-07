@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Lock, User, Eye, EyeOff, ShieldCheck, LogIn, AlertCircle } from 'lucide-react'
+import { Lock, User, Eye, EyeOff, ShieldCheck, LogIn, AlertCircle, Store } from 'lucide-react'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -39,32 +39,33 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      className="min-h-screen relative flex items-center justify-center p-4 bg-slate-950 bg-cover bg-center bg-no-repeat"
-      style={{ backgroundImage: "url('/images/showroom-bg.jpg')" }}
-    >
-      {/* Atmospheric Dark Gradient Overlay */}
-      <div className="absolute inset-0 bg-gradient-to-br from-slate-950/80 via-slate-900/65 to-indigo-950/80 backdrop-blur-[2px]" />
+    <div className="min-h-screen relative flex items-center justify-center p-4 bg-gradient-to-br from-slate-50 via-blue-50/80 to-indigo-100/70 overflow-hidden">
+      {/* Subtle Light Decorative Glows */}
+      <div className="pointer-events-none absolute -top-24 -left-24 w-96 h-96 rounded-full bg-blue-200/35 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-indigo-200/35 blur-3xl" />
 
-      <div className="relative z-10 w-full max-w-md bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl overflow-hidden border border-white/20">
-        {/* Header Banner */}
-        <div className="bg-slate-900 p-7 text-center border-b border-slate-800">
-          <div className="inline-flex items-center gap-2 mb-2">
-            <span className="text-3xl font-black text-amber-400 tracking-tight">SULTAN</span>
-            <span className="text-xs bg-amber-400 text-slate-950 font-black px-2.5 py-0.5 rounded">
+      <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/70 overflow-hidden border border-slate-200/90">
+        {/* Crisp Light Header Banner */}
+        <div className="bg-gradient-to-b from-indigo-50/80 via-blue-50/30 to-white px-7 pt-8 pb-6 text-center border-b border-slate-100">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center mx-auto mb-3 shadow-md shadow-indigo-200">
+            <Store size={24} />
+          </div>
+          <div className="inline-flex items-center gap-2 mb-1.5">
+            <span className="text-3xl font-black text-slate-900 tracking-tight">SULTAN</span>
+            <span className="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-200 font-black px-2.5 py-0.5 rounded-lg">
               ERP
             </span>
           </div>
-          <h1 className="text-base font-bold text-white">
+          <h1 className="text-base font-extrabold text-slate-900">
             সুলতান শোরুম ম্যানেজার — নিরাপদ লগইন
           </h1>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-500 mt-1">
             মাল্টি-ব্র্যান্ড ইলেকট্রনিক্স রিটেইল, স্টক ও কিস্তি ERP
           </p>
         </div>
 
         {/* Form */}
-        <form onSubmit={handleLogin} className="p-7 space-y-4">
+        <form onSubmit={handleLogin} className="p-7 space-y-4 bg-white">
           {error && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2">
               <AlertCircle size={16} className="shrink-0" />
@@ -85,7 +86,7 @@ export default function LoginPage() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="যেমন: admin বা manager"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50/60 border border-slate-300 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
               />
             </div>
           </div>
@@ -100,7 +101,7 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-400"
+                className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-50/60 border border-slate-300 text-xs font-semibold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
               />
               <button
                 type="button"
@@ -115,7 +116,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-60 text-slate-950 font-black text-xs shadow-md flex items-center justify-center gap-2 transition-all cursor-pointer"
+            className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white font-black text-xs shadow-md shadow-indigo-200 flex items-center justify-center gap-2 transition-all cursor-pointer"
           >
             <LogIn size={16} />
             {loading ? 'যাচাই করা হচ্ছে...' : 'সিস্টেমে প্রবেশ করুন (Login)'}
@@ -125,7 +126,7 @@ export default function LoginPage() {
             <span className="flex items-center gap-1 text-emerald-700 font-semibold">
               <ShieldCheck size={14} /> JWT &amp; Encrypted Session
             </span>
-            <span>সুলতান ইলেকট্রনিক্স ERP</span>
+            <span className="font-semibold text-slate-600">সুলতান ইলেকট্রনিক্স ERP</span>
           </div>
         </form>
       </div>

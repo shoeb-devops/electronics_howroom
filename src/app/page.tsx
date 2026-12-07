@@ -75,79 +75,79 @@ export default function DashboardPage() {
   return (
     <DashboardShell>
       <div className="space-y-6">
-        {/* Top Summary Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 lg:p-7 text-white shadow-lg">
+        {/* Top Summary Banner (Smart Light Edition) */}
+        <div className="bg-gradient-to-br from-white via-blue-50/60 to-indigo-50/80 rounded-2xl p-6 lg:p-7 text-slate-900 border border-indigo-100 shadow-sm">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-3 py-1 rounded-full border border-amber-400/20">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200">
                   Sultan Showroom Manager
                 </span>
                 <button
                   onClick={loadDashboard}
                   title="রিফ্রেশ করুন"
-                  className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-slate-200 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-full bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors cursor-pointer"
                 >
                   <RefreshCw size={13} />
                 </button>
               </div>
-              <h1 className="text-2xl lg:text-3xl font-extrabold mt-3 tracking-tight">
+              <h1 className="text-2xl lg:text-3xl font-black text-slate-900 mt-3 tracking-tight">
                 শোরুম ড্যাশবোর্ড ও আর্থিক অবস্থান
               </h1>
-              <p className="text-slate-300 text-xs sm:text-sm mt-1">
-                TallyKhata-এর মতো সহজ হিসাব, সাথে মাল্টি-ব্র্যান্ড স্টক ও কিস্তি ম্যানেজমেন্ট
+              <p className="text-slate-600 text-xs sm:text-sm mt-1">
+                সহজ দৈনন্দিন হিসাব, মাল্টি-ব্র্যান্ড স্টক ও কিস্তি ম্যানেজমেন্ট এক নজরে
               </p>
 
               {/* Quick Action Buttons */}
               <div className="flex flex-wrap gap-2 mt-4">
                 <Link
                   href="/pos"
-                  className="bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow-sm shadow-indigo-200 transition-all"
                 >
                   <ShoppingCart size={14} />
                   নতুন বিক্রি (POS)
                 </Link>
                 <Link
                   href="/installments"
-                  className="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 border border-white/15 transition-all"
+                  className="bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-slate-200 shadow-2xs transition-all"
                 >
-                  <CalendarCheck size={14} />
+                  <CalendarCheck size={14} className="text-indigo-500" />
                   কিস্তি আদায়
                 </Link>
                 <Link
                   href="/expenses"
-                  className="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 border border-white/15 transition-all"
+                  className="bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-slate-200 shadow-2xs transition-all"
                 >
-                  <BadgeDollarSign size={14} />
+                  <BadgeDollarSign size={14} className="text-rose-500" />
                   দৈনিক খরচ
                 </Link>
                 <Link
                   href="/purchases"
-                  className="bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 border border-white/15 transition-all"
+                  className="bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 text-xs font-bold px-3.5 py-2.5 rounded-xl flex items-center gap-1.5 border border-slate-200 shadow-2xs transition-all"
                 >
-                  <Building2 size={14} />
+                  <Building2 size={14} className="text-emerald-600" />
                   চালান ক্রয়
                 </Link>
               </div>
             </div>
 
-            <div className="bg-white/10 backdrop-blur-md rounded-xl p-4 border border-white/15 min-w-[260px]">
-              <p className="text-xs font-medium text-slate-300">মোট নগদ, ব্যাংক ও MFS ব্যালেন্স</p>
-              <p className="text-2xl lg:text-3xl font-black text-amber-300 mt-1">
+            <div className="bg-white rounded-2xl p-5 border border-indigo-100/90 shadow-xs min-w-[270px]">
+              <p className="text-xs font-bold text-slate-500">মোট নগদ, ব্যাংক ও MFS ব্যালেন্স</p>
+              <p className="text-2xl lg:text-3xl font-black text-emerald-600 mt-1">
                 ৳{(m.totalLiquidCash || 0).toLocaleString()}
               </p>
-              <div className="grid grid-cols-3 gap-2 mt-3 pt-2.5 border-t border-white/10 text-[11px] text-slate-200">
+              <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-100 text-[11px] text-slate-700">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">ক্যাশ</span>
-                  <strong className="font-bold">৳{(m.totalCashInHand || 0).toLocaleString()}</strong>
+                  <span className="text-slate-400 block text-[10px] font-semibold">ক্যাশ</span>
+                  <strong className="font-black text-slate-900">৳{(m.totalCashInHand || 0).toLocaleString()}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">ব্যাংক</span>
-                  <strong className="font-bold">৳{(m.totalBankBalance || 0).toLocaleString()}</strong>
+                  <span className="text-slate-400 block text-[10px] font-semibold">ব্যাংক</span>
+                  <strong className="font-black text-slate-900">৳{(m.totalBankBalance || 0).toLocaleString()}</strong>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">বিকাশ/নগদ</span>
-                  <strong className="font-bold">৳{(m.totalMfsBalance || 0).toLocaleString()}</strong>
+                  <span className="text-slate-400 block text-[10px] font-semibold">বিকাশ/নগদ</span>
+                  <strong className="font-black text-slate-900">৳{(m.totalMfsBalance || 0).toLocaleString()}</strong>
                 </div>
               </div>
             </div>

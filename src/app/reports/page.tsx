@@ -527,7 +527,7 @@ export default function ReportsPage() {
               onClick={() => setReportType(tab.id as ReportTab)}
               className={`text-xs font-bold px-3.5 py-2 rounded-lg transition-all cursor-pointer ${
                 reportType === tab.id
-                  ? 'bg-slate-900 text-white shadow'
+                  ? 'bg-indigo-600 text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
@@ -571,7 +571,7 @@ export default function ReportsPage() {
 
               <div className="max-h-[540px] overflow-y-auto overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl print:max-h-none print:overflow-visible">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold sticky top-0 z-10">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold sticky top-0 z-10">
                     <tr>
                       <th className="py-2.5 px-4">মেমো নম্বর</th>
                       <th className="py-2.5 px-4">তারিখ</th>
@@ -666,7 +666,7 @@ export default function ReportsPage() {
 
               <div className="max-h-[540px] overflow-y-auto overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl print:max-h-none print:overflow-visible">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold sticky top-0 z-10">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold sticky top-0 z-10">
                     <tr>
                       <th className="py-2.5 px-4">প্ল্যান আইডি</th>
                       <th className="py-2.5 px-4">গ্রাহক ও মোবাইল</th>
@@ -774,7 +774,7 @@ export default function ReportsPage() {
 
               <div className="max-h-[540px] overflow-y-auto overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl print:max-h-none print:overflow-visible">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold sticky top-0 z-10">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold sticky top-0 z-10">
                     <tr>
                       <th className="py-2.5 px-4">SKU</th>
                       <th className="py-2.5 px-4">মডেল</th>
@@ -830,7 +830,7 @@ export default function ReportsPage() {
 
               <div className="max-h-[540px] overflow-y-auto overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl print:max-h-none print:overflow-visible">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900 text-white uppercase text-[11px] font-bold sticky top-0 z-10">
+                  <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px] font-bold sticky top-0 z-10">
                     <tr>
                       <th className="py-2.5 px-4">কোড</th>
                       <th className="py-2.5 px-4">হিসাবের নাম</th>

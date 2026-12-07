@@ -342,7 +342,7 @@ export default function PosPage() {
                   onClick={() => setSelectedBrand(brand)}
                   className={`text-xs font-bold px-3 py-1.5 rounded-lg whitespace-nowrap transition-all ${
                     selectedBrand === brand
-                      ? 'bg-slate-900 text-white shadow'
+                      ? 'bg-indigo-600 text-white shadow-sm'
                       : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
                   }`}
                 >
@@ -552,7 +552,7 @@ export default function PosPage() {
                       onClick={() => setPaymentMethod(method)}
                       className={`text-[11px] font-bold py-1.5 rounded-lg border transition-all ${
                         paymentMethod === method
-                          ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
                           : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
@@ -787,7 +787,7 @@ export default function PosPage() {
                   <p className="text-xs text-slate-500">
                     দোকান # ১২-১৪, সেন্ট্রাল প্লাজা, ঢাকা • মোবাইল: ০১৭১১-১১১১১১, ০১৭০০-০০০০০০
                   </p>
-                  <div className="inline-block mt-2 px-3 py-0.5 bg-slate-900 text-white text-xs font-black rounded uppercase">
+                  <div className="inline-block mt-2 px-3 py-0.5 bg-indigo-50 text-indigo-800 border border-indigo-200 text-xs font-black rounded uppercase">
                     {invoiceSuccess.sale?.saleType === 'INSTALLMENT'
                       ? 'কিস্তি ক্যাশ মেমো (INSTALLMENT MEMO)'
                       : invoiceSuccess.sale?.saleType === 'CREDIT'
