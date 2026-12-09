@@ -50,7 +50,7 @@ export default function DashboardPage() {
   const openSmsModal = (inst: any) => {
     setSelectedOverdue(inst)
     setSmsText(
-      `সম্মানিত গ্রাহক ${inst.customerName}, সুলতান শোরুম থেকে আপনার #${inst.installmentNo} নং কিস্তির বকেয়া ৳${inst.outstandingAmount.toLocaleString()} টাকা দ্রুত পরিশোধের জন্য অনুরোধ করা হচ্ছে।`
+      `সম্মানিত গ্রাহক ${inst.customerName}, Royal Taj Electronic থেকে আপনার #${inst.installmentNo} নং কিস্তির বকেয়া ৳${inst.outstandingAmount.toLocaleString()} টাকা দ্রুত পরিশোধের জন্য অনুরোধ করা হচ্ছে।`
     )
     setSmsModalOpen(true)
   }
@@ -81,7 +81,7 @@ export default function DashboardPage() {
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-200">
-                  Sultan Showroom Manager
+                  Royal Taj Electronic
                 </span>
                 <button
                   onClick={loadDashboard}

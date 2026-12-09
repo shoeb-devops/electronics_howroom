@@ -271,7 +271,7 @@ export default function InventoryPage() {
     const ws = XLSX.utils.json_to_sheet(exportData)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Stock_Inventory')
-    XLSX.writeFile(wb, `Sultan_Showroom_Stock_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Royal_Taj_Electronic_Stock_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
   const brandNames = ['ALL', 'Singer', 'Walton', 'Beko', 'Vision', 'Marcel', 'Jamuna', 'Minister']

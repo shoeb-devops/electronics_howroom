@@ -31,7 +31,7 @@ export default function ReturnsPage() {
     returnWindowDays: 7,
     returnRestockingFeePercent: 0,
     returnConditionText: '',
-    showroomName: 'Sultan Showroom Manager',
+    showroomName: 'Royal Taj Electronic',
     showroomAddress: 'Dhaka, Bangladesh',
     showroomPhone: '01700-000000',
   })
@@ -698,7 +698,7 @@ export default function ReturnsPage() {
             <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-4 shadow-xs text-xs">
               <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
                 <ShieldCheck size={18} className="text-indigo-600" />
-                সুলতান ইলেকট্রনিক্স শোরুম — রিটার্ন ও এক্সচেঞ্জ নীতিমালা
+                Royal Taj Electronic — রিটার্ন ও এক্সচেঞ্জ নীতিমালা
               </h2>
               <ul className="space-y-3 text-slate-700 leading-relaxed">
                 <li className="p-3 rounded-xl bg-slate-50 border border-slate-200">

@@ -149,7 +149,7 @@ export default function ReportsPage() {
 
     let worksheetData: any[] = []
     const dateTag = todayDateStr || new Date().toISOString().slice(0, 10)
-    const filename = `Sultan_Showroom_${reportType}_${dateTag}.xlsx`
+    const filename = `Royal_Taj_Electronic_${reportType}_${dateTag}.xlsx`
 
     if (reportType === 'sales') {
       worksheetData = filteredSales.map((s: any) => ({
@@ -259,7 +259,7 @@ export default function ReportsPage() {
     if (!data) return
 
     const doc = new jsPDF()
-    const title = `SULTAN SHOWROOM MANAGER — ${reportType.toUpperCase()} REPORT`
+    const title = `ROYAL TAJ ELECTRONIC — ${reportType.toUpperCase()} REPORT`
     const dateRangeNote = startDate || endDate ? `Period: ${startDate || 'Start'} to ${endDate || 'Today'}` : 'Period: All Time'
     const generatedStr = `Generated on: ${new Date().toLocaleDateString('en-GB')} | ${dateRangeNote}`
 
@@ -407,7 +407,7 @@ export default function ReportsPage() {
     }
 
     const dateTag = todayDateStr || new Date().toISOString().slice(0, 10)
-    doc.save(`Sultan_Showroom_${reportType}_${dateTag}.pdf`)
+    doc.save(`Royal_Taj_Electronic_${reportType}_${dateTag}.pdf`)
   }
 
   // Sales summary totals

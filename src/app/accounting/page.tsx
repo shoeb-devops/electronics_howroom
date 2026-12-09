@@ -150,7 +150,7 @@ export default function AccountingPage() {
       })
       const ws = XLSX.utils.json_to_sheet(rows)
       XLSX.utils.book_append_sheet(wb, ws, 'Trial_Balance')
-      XLSX.writeFile(wb, `Sultan_Showroom_Trial_Balance.xlsx`)
+      XLSX.writeFile(wb, `Royal_Taj_Electronic_Trial_Balance.xlsx`)
     } else if (tab === 'PNL' && pnlData) {
       const pnlRows: any[] = []
       pnlRows.push({ 'বিবরণ': '--- বিক্রয় ও আয়সমূহ (Revenues) ---', 'টাকার পরিমাণ (৳)': '' })
@@ -169,7 +169,7 @@ export default function AccountingPage() {
 
       const ws = XLSX.utils.json_to_sheet(pnlRows)
       XLSX.utils.book_append_sheet(wb, ws, 'Profit_And_Loss')
-      XLSX.writeFile(wb, `Sultan_Showroom_PnL.xlsx`)
+      XLSX.writeFile(wb, `Royal_Taj_Electronic_PnL.xlsx`)
     } else if (tab === 'BALANCE_SHEET' && bsData) {
       const bsRows: any[] = []
       bsRows.push({ 'বিবরণ': '--- সম্পদসমূহ (Assets) ---', 'টাকার পরিমাণ (৳)': '' })
@@ -198,11 +198,11 @@ export default function AccountingPage() {
 
       const ws = XLSX.utils.json_to_sheet(bsRows)
       XLSX.utils.book_append_sheet(wb, ws, 'Balance_Sheet')
-      XLSX.writeFile(wb, `Sultan_Showroom_Balance_Sheet.xlsx`)
+      XLSX.writeFile(wb, `Royal_Taj_Electronic_Balance_Sheet.xlsx`)
     } else {
       const ws = XLSX.utils.json_to_sheet(accountsList)
       XLSX.utils.book_append_sheet(wb, ws, 'Chart_Of_Accounts')
-      XLSX.writeFile(wb, `Sultan_Showroom_Accounts.xlsx`)
+      XLSX.writeFile(wb, `Royal_Taj_Electronic_Accounts.xlsx`)
     }
   }
 
@@ -674,7 +674,7 @@ export default function AccountingPage() {
                 চার্ট অব অ্যাকাউন্টস (Chart of Accounts)
               </h2>
               <p className="text-xs text-slate-500">
-                সুলতান শোরুমের স্ট্যান্ডার্ড ৪-ডিজিট একাউন্টিং কোড ও শ্রেণিবিভাগ
+                Royal Taj Electronic-এর স্ট্যান্ডার্ড ৪-ডিজিট একাউন্টিং কোড ও শ্রেণিবিভাগ
               </p>
             </div>
 

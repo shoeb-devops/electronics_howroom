@@ -219,7 +219,7 @@ export default function AuditLogPage() {
     const ws = XLSX.utils.json_to_sheet(rows)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Audit Trail')
-    XLSX.writeFile(wb, `Sultan_Showroom_Audit_Log_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Royal_Taj_Electronic_Audit_Log_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
   return (

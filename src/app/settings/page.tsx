@@ -42,7 +42,7 @@ export default function SettingsPage() {
 
   // General Settings
   const [settings, setSettings] = useState({
-    showroomName: 'Sultan Showroom Manager',
+    showroomName: 'Royal Taj Electronic',
     showroomAddress: 'Dhaka, Bangladesh',
     showroomPhone: '01700-000000',
     vatRate: '0',
@@ -53,7 +53,7 @@ export default function SettingsPage() {
     returnRestockingFeePercent: '0',
     returnConditionText: '',
     smsGateway: 'BulkSMSBD',
-    smsSenderId: 'SULTAN-ERP',
+    smsSenderId: 'ROYAL-TAJ',
   })
 
   // Cash Accounts, Users, Backups & Stats
@@ -1244,7 +1244,7 @@ export default function SettingsPage() {
                       type="email"
                       value={userForm.email}
                       onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-                      placeholder="staff@sultanshowroom.com"
+                      placeholder="staff@royaltajelectronic.com"
                       className="w-full p-2.5 rounded-lg border border-slate-300"
                     />
                   </div>

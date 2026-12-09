@@ -269,7 +269,7 @@ export default function CustomersPage() {
     const ws = XLSX.utils.json_to_sheet(exportData)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Customer_Due_Ledger')
-    XLSX.writeFile(wb, `Sultan_Showroom_Customer_Ledger_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Royal_Taj_Electronic_Customer_Ledger_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
   // Filtered List
@@ -541,7 +541,7 @@ export default function CustomersPage() {
                         onClick={() => {
                           setSelectedCustomerForSms(c)
                           setSmsText(
-                            `সম্মানিত গ্রাহক ${c.name}, সুলতান শোরুম থেকে আপনার বকেয়া ৳${c.totalDue.toLocaleString()} টাকা দ্রুত পরিশোধের জন্য অনুরোধ করা হচ্ছে। হটলাইন: ০১৭০০-০০০০০০`
+                            `সম্মানিত গ্রাহক ${c.name}, Royal Taj Electronic থেকে আপনার বকেয়া ৳${c.totalDue.toLocaleString()} টাকা দ্রুত পরিশোধের জন্য অনুরোধ করা হচ্ছে। হটলাইন: ০১৭০০-০০০০০০`
                           )
                           setSmsModalOpen(true)
                         }}
@@ -1100,7 +1100,7 @@ export default function CustomersPage() {
               >
                 <div className="text-center pb-2 border-b border-slate-300">
                   <h2 className="text-base font-black text-slate-900 tracking-tight">
-                    সুলতান শোরুম ম্যানেজার
+                    Royal Taj Electronic
                   </h2>
                   <p className="text-[10px] text-slate-500">
                     মাল্টি-ব্র্যান্ড ইলেকট্রনিক্স রিটেইল শোরুম • ঢাকা, বাংলাদেশ

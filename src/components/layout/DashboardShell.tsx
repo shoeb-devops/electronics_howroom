@@ -9,6 +9,7 @@ import {
   type ModuleKey,
 } from '@/lib/roles'
 import { useAuthPermissions } from '@/components/providers/AuthProvider'
+import { useLanguage } from '@/components/providers/LanguageProvider'
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -27,6 +28,7 @@ import {
   Store,
   RotateCcw,
   History,
+  Languages,
 } from 'lucide-react'
 
 export { useAuthPermissions }
@@ -42,6 +44,7 @@ export default function DashboardLayout({ children }: SidebarProps) {
   const [mounted, setMounted] = useState(false)
   const [unauthorizedAlert, setUnauthorizedAlert] = useState(false)
   const { user: currentUser, isAdmin, canCreate } = useAuthPermissions()
+  const { lang, setLang } = useLanguage()
 
   useEffect(() => {
     setMounted(true)
@@ -99,13 +102,13 @@ export default function DashboardLayout({ children }: SidebarProps) {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xl font-black text-slate-900 tracking-tight">SULTAN</span>
+                <span className="text-lg font-black text-slate-900 tracking-tight">ROYAL TAJ</span>
                 <span className="text-[10px] bg-indigo-50 text-indigo-700 border border-indigo-200 font-black px-2 py-0.5 rounded-md">
                   ERP
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 font-medium">
-                Electronics Showroom Manager
+                Royal Taj Electronic
               </p>
             </div>
           </div>
@@ -204,12 +207,43 @@ export default function DashboardLayout({ children }: SidebarProps) {
                 Live Database: Active
               </span>
               <span className="text-xs text-slate-500 font-medium px-2.5 py-1 rounded-full bg-slate-100/80 border border-slate-200/60">
-                Outlet: {currentUser?.branch || 'Sultan Showroom (Main)'}
+                Outlet: {currentUser?.branch || 'Royal Taj Electronic'}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Bilingual Language Toggle (বাংলা / EN) */}
+            <div
+              data-no-i18n="true"
+              className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 border border-slate-200/90 shadow-2xs"
+              title="Switch Website Language (বাংলা / English)"
+            >
+              <Languages size={14} className="text-indigo-600 ml-2 mr-1.5 hidden sm:block" />
+              <button
+                type="button"
+                onClick={() => setLang('bn')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                  lang === 'bn'
+                    ? 'bg-white text-indigo-700 shadow-xs border border-slate-200/80'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                বাংলা
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang('en')}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-all cursor-pointer ${
+                  lang === 'en'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                English
+              </button>
+            </div>
+
             <div className="text-right">
               <p className="text-xs font-bold text-slate-900">
                 {mounted

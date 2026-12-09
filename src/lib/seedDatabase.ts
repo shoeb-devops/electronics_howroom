@@ -7,7 +7,7 @@ export async function seedDatabase(prisma: PrismaClient) {
     where: { code: 'MAIN-01' },
     update: {},
     create: {
-      name: 'Sultan Showroom (Main Outlet)',
+      name: 'Royal Taj Electronic (Main Outlet)',
       code: 'MAIN-01',
       address: 'Shop #12-14, Ground Floor, Central Plaza, Dhaka',
       phone: '01700-000000',
@@ -23,9 +23,9 @@ export async function seedDatabase(prisma: PrismaClient) {
     update: {},
     create: {
       username: 'admin',
-      email: 'admin@sultanshowroom.com',
+      email: 'admin@royaltajelectronic.com',
       password: hashedPassword,
-      fullName: 'Sultan Ahmed (Owner)',
+      fullName: 'Royal Taj Electronic (Owner)',
       phone: '01711-111111',
       role: 'SUPER_ADMIN',
       isActive: true,
@@ -38,7 +38,7 @@ export async function seedDatabase(prisma: PrismaClient) {
     update: {},
     create: {
       username: 'manager',
-      email: 'manager@sultanshowroom.com',
+      email: 'manager@royaltajelectronic.com',
       password: hashedPassword,
       fullName: 'Shariful Islam (Manager)',
       phone: '01811-111111',

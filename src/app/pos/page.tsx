@@ -840,9 +840,9 @@ export default function PosPage() {
                 {/* Header with Showroom Identity */}
                 <div className="text-center border-b-2 border-slate-900 pb-3">
                   <h1 className="text-2xl font-black tracking-tight text-slate-950">
-                    সুলতান ইলেকট্রনিক্স শোরুম
+                    Royal Taj Electronic
                   </h1>
-                  <p className="text-xs font-semibold text-slate-600">SULTAN SHOWROOM MANAGER</p>
+                  <p className="text-xs font-semibold text-slate-600">ROYAL TAJ ELECTRONIC SHOWROOM</p>
                   <p className="text-xs text-slate-600">
                     ওয়ালটন, সিঙ্গার, বেকো, ভিশন ও মার্সেল পণ্যের অনুমোদিত বিক্রয় কেন্দ্র
                   </p>
@@ -873,7 +873,7 @@ export default function PosPage() {
                       {new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
                     </p>
                     <p>
-                      <span className="font-bold text-slate-700">বিক্রয় প্রতিনিধি:</span> সুলতান আহমেদ
+                      <span className="font-bold text-slate-700">বিক্রয় প্রতিনিধি:</span> Royal Taj Electronic
                     </p>
                   </div>
                   <div className="text-right">

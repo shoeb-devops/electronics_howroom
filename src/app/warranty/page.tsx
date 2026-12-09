@@ -341,7 +341,7 @@ export default function WarrantyPage() {
       }))
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Service_Repairs')
     }
-    XLSX.writeFile(wb, `Sultan_Showroom_${tab}_${todayStr || 'export'}.xlsx`)
+    XLSX.writeFile(wb, `Royal_Taj_Electronic_${tab}_${todayStr || 'export'}.xlsx`)
   }
 
   return (
@@ -1192,7 +1192,7 @@ export default function WarrantyPage() {
                 className="p-4 border-2 border-dashed border-slate-300 rounded-xl bg-indigo-50/10 space-y-3 text-xs"
               >
                 <div className="text-center pb-2 border-b border-slate-300">
-                  <h2 className="text-base font-black text-slate-900">সুলতান শোরুম ম্যানেজার</h2>
+                  <h2 className="text-base font-black text-slate-900">Royal Taj Electronic</h2>
                   <p className="text-[10px] text-slate-500">
                     মাল্টি-ব্র্যান্ড ইলেকট্রনিক্স রিটেইল শোরুম ও সার্ভিস সেন্টার • ঢাকা
                   </p>

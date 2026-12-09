@@ -276,7 +276,7 @@ export default function PurchasesPage() {
     const ws = XLSX.utils.json_to_sheet(exportData)
     const wb = XLSX.utils.book_new()
     XLSX.utils.book_append_sheet(wb, ws, 'Purchases_Challan')
-    XLSX.writeFile(wb, `Sultan_Showroom_Purchases_${new Date().toISOString().slice(0, 10)}.xlsx`)
+    XLSX.writeFile(wb, `Royal_Taj_Electronic_Purchases_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
   const totalPurchaseAmount = purchases.reduce((sum, p) => sum + Number(p.totalAmount), 0)
@@ -1089,7 +1089,7 @@ export default function PurchasesPage() {
               >
                 <div className="flex justify-between items-start pb-2 border-b border-slate-300">
                   <div>
-                    <h2 className="text-sm font-black text-slate-900">সুলতান শোরুম ম্যানেজার</h2>
+                    <h2 className="text-sm font-black text-slate-900">Royal Taj Electronic</h2>
                     <p className="text-[10px] text-slate-500">কোম্পানি চালান ও স্টক রিসিট ভাউচার</p>
                   </div>
                   <div className="text-right">

@@ -2,10 +2,12 @@
 
 import React, { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Lock, User, Eye, EyeOff, ShieldCheck, LogIn, AlertCircle, Store } from 'lucide-react'
+import { Lock, User, Eye, EyeOff, ShieldCheck, LogIn, AlertCircle, Store, Languages } from 'lucide-react'
+import { useLanguage } from '@/components/providers/LanguageProvider'
 
 export default function LoginPage() {
   const router = useRouter()
+  const { lang, setLang } = useLanguage()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -45,19 +47,49 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -bottom-24 -right-24 w-96 h-96 rounded-full bg-indigo-200/35 blur-3xl" />
 
       <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/70 overflow-hidden border border-slate-200/90">
+        {/* Top Language Switcher on Login */}
+        <div
+          data-no-i18n="true"
+          className="absolute top-4 right-4 z-20 inline-flex items-center p-0.5 rounded-xl bg-white/90 border border-slate-200 shadow-xs"
+        >
+          <Languages size={13} className="text-indigo-600 ml-1.5 mr-1" />
+          <button
+            type="button"
+            onClick={() => setLang('bn')}
+            className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+              lang === 'bn'
+                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            বাংলা
+          </button>
+          <button
+            type="button"
+            onClick={() => setLang('en')}
+            className={`px-2 py-0.5 rounded-lg text-[10px] font-black transition-all cursor-pointer ${
+              lang === 'en'
+                ? 'bg-indigo-600 text-white'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            EN
+          </button>
+        </div>
+
         {/* Crisp Light Header Banner */}
         <div className="bg-gradient-to-b from-indigo-50/80 via-blue-50/30 to-white px-7 pt-8 pb-6 text-center border-b border-slate-100">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center mx-auto mb-3 shadow-md shadow-indigo-200">
             <Store size={24} />
           </div>
           <div className="inline-flex items-center gap-2 mb-1.5">
-            <span className="text-3xl font-black text-slate-900 tracking-tight">SULTAN</span>
+            <span className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">ROYAL TAJ</span>
             <span className="text-[11px] bg-indigo-50 text-indigo-700 border border-indigo-200 font-black px-2.5 py-0.5 rounded-lg">
-              ERP
+              ELECTRONIC
             </span>
           </div>
           <h1 className="text-base font-extrabold text-slate-900">
-            সুলতান শোরুম ম্যানেজার — নিরাপদ লগইন
+            Royal Taj Electronic — নিরাপদ লগইন
           </h1>
           <p className="text-xs text-slate-500 mt-1">
             মাল্টি-ব্র্যান্ড ইলেকট্রনিক্স রিটেইল, স্টক ও কিস্তি ERP
@@ -126,7 +158,7 @@ export default function LoginPage() {
             <span className="flex items-center gap-1 text-emerald-700 font-semibold">
               <ShieldCheck size={14} /> JWT &amp; Encrypted Session
             </span>
-            <span className="font-semibold text-slate-600">সুলতান ইলেকট্রনিক্স ERP</span>
+            <span className="font-semibold text-slate-600">Royal Taj Electronic ERP</span>
           </div>
         </form>
       </div>

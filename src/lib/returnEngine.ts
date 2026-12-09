@@ -58,7 +58,7 @@ export async function getReturnPolicyConfig(txClient?: TransactionClient): Promi
       Math.max(0, Number(map.returnRestockingFeePercent ?? DEFAULT_RETURN_POLICY.returnRestockingFeePercent))
     ),
     returnConditionText: map.returnConditionText || DEFAULT_RETURN_POLICY.returnConditionText,
-    showroomName: map.showroomName || mainBranch?.name || 'Sultan Showroom Manager',
+    showroomName: map.showroomName || mainBranch?.name || 'Royal Taj Electronic',
     showroomAddress: map.showroomAddress || mainBranch?.address || 'Dhaka, Bangladesh',
     showroomPhone: map.showroomPhone || mainBranch?.phone || '01700-000000',
   }

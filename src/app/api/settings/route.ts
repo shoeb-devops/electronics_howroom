@@ -11,7 +11,7 @@ import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 const DEFAULT_SETTINGS: Record<string, { value: string; group: string; description: string }> = {
   showroomName: {
-    value: 'Sultan Showroom Manager',
+    value: 'Royal Taj Electronic',
     group: 'GENERAL',
     description: 'Showroom display name',
   },
@@ -66,7 +66,7 @@ const DEFAULT_SETTINGS: Record<string, { value: string; group: string; descripti
     description: 'SMS provider',
   },
   smsSenderId: {
-    value: 'SULTAN-ERP',
+    value: 'ROYAL-TAJ',
     group: 'SMS',
     description: 'SMS Sender ID',
   },
@@ -128,7 +128,7 @@ async function generateJsonSnapshot() {
   const snapshot = {
     exportedAt: new Date().toISOString(),
     database: 'PostgreSQL',
-    app: 'Sultan Showroom Manager',
+    app: 'Royal Taj Electronic',
     data: {
       branches,
       brands,
@@ -173,7 +173,7 @@ export async function GET(req: NextRequest) {
       const jsonStr = await generateJsonSnapshot()
       const fileBuffer = Buffer.from(jsonStr, 'utf-8')
       const dateStr = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-      const filename = `sultan_showroom_pg_backup_${dateStr}.json`
+      const filename = `royal_taj_electronic_pg_backup_${dateStr}.json`
 
       await prisma.backup.create({
         data: {
@@ -350,7 +350,7 @@ export async function POST(req: NextRequest) {
       const jsonStr = await generateJsonSnapshot()
       const sizeBytes = Buffer.byteLength(jsonStr, 'utf-8')
       const dateStr = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
-      const filename = `sultan_showroom_pg_snapshot_${dateStr}.json`
+      const filename = `royal_taj_electronic_pg_snapshot_${dateStr}.json`
 
       const backup = await prisma.backup.create({
         data: {

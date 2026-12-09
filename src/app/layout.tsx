@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
 import './globals.css'
 import { AuthProvider } from '@/components/providers/AuthProvider'
+import { LanguageProvider } from '@/components/providers/LanguageProvider'
 
 export const metadata: Metadata = {
-  title: 'Sultan Showroom Manager - Electronics Retail ERP',
+  title: 'Royal Taj Electronic - Electronics Retail ERP',
   description: 'Multi-Brand Electronics Showroom Management System for Walton, Singer, Beko and more',
   other: {
     google: 'notranslate',
@@ -22,7 +23,9 @@ export default function RootLayout({
         translate="no"
         suppressHydrationWarning
       >
-        <AuthProvider>{children}</AuthProvider>
+        <LanguageProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   )
