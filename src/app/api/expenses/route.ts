@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { requireAuthorized } from '@/lib/auth'
 import { createBalancedJournalEntry, reverseJournalEntry } from '@/lib/accounting'
 import { generateReference } from '@/lib/utils'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 function resolveExpenseAccountCode(categoryName: string): { code: string; name: string } {
   const lower = categoryName.toLowerCase()
@@ -92,6 +93,14 @@ export async function POST(req: NextRequest) {
           name,
           nameBn: body.nameBn || name,
         },
+      })
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'CREATE',
+        entity: 'ExpenseCategory',
+        entityId: cat.id,
+        ipAddress: extractRequestIp(req),
+        newValues: { name: cat.name, nameBn: cat.nameBn },
       })
       return NextResponse.json({ success: true, data: cat }, { status: 201 })
     }
@@ -216,6 +225,21 @@ export async function POST(req: NextRequest) {
       return expense
     })
 
+    await recordAuditLog({
+      userId: user.id,
+      action: 'CREATE',
+      entity: 'Expense',
+      entityId: result.id,
+      ipAddress: extractRequestIp(req),
+      newValues: {
+        reference: result.reference,
+        category: category.name,
+        amount,
+        paymentMethod,
+        description: result.description,
+      },
+    })
+
     return NextResponse.json({ success: true, data: result }, { status: 201 })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
@@ -291,6 +315,16 @@ export async function PATCH(req: NextRequest) {
         }
 
         return updatedExpense
+      })
+
+      await recordAuditLog({
+        userId: user.id,
+        action: 'REVERSE',
+        entity: 'Expense',
+        entityId: result.id,
+        ipAddress: extractRequestIp(req),
+        oldValues: { status: 'APPROVED', amount: Number(result.amount) },
+        newValues: { status: 'REJECTED', reference: result.reference, reason: reason || 'ভুল এন্ট্রি সংশোধন' },
       })
 
       return NextResponse.json({ success: true, data: result })

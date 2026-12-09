@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { requireAuthorized } from '@/lib/auth'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 export async function GET(req: NextRequest) {
   try {
@@ -146,6 +147,21 @@ export async function POST(req: NextRequest) {
       return product
     })
 
+    await recordAuditLog({
+      userId: auth.user.id,
+      action: 'CREATE',
+      entity: 'Product',
+      entityId: result.id,
+      ipAddress: extractRequestIp(req),
+      newValues: {
+        name: result.name,
+        sku: result.sku,
+        purchasePrice: Number(result.purchasePrice),
+        sellingPrice: Number(result.sellingPrice),
+        initialStock: qty,
+      },
+    })
+
     return NextResponse.json({ success: true, data: result }, { status: 201 })
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
@@ -255,6 +271,21 @@ export async function PATCH(req: NextRequest) {
         return { productId, newQuantity: newQty, newAvgCost }
       })
 
+      await recordAuditLog({
+        userId: user.id,
+        action: 'STOCK_IN',
+        entity: 'Stock',
+        entityId: productId,
+        ipAddress: extractRequestIp(req),
+        newValues: {
+          productId,
+          quantityAdded: quantityToAdd,
+          newQuantity: result.newQuantity,
+          newAvgCost: result.newAvgCost,
+          reason: body.reason || 'সরাসরি চালান ইনভেন্টরি এন্ট্রি',
+        },
+      })
+
       return NextResponse.json({ success: true, data: result })
     }
 
@@ -327,12 +358,27 @@ export async function PATCH(req: NextRequest) {
         return { productId, adjustedQuantity: qtyToAdjust }
       })
 
+      await recordAuditLog({
+        userId: user.id,
+        action: 'STOCK_ADJUST',
+        entity: 'Stock',
+        entityId: productId,
+        ipAddress: extractRequestIp(req),
+        newValues: {
+          productId,
+          adjustmentType: adjustmentType || 'DAMAGE',
+          adjustedQuantity: qtyToAdjust,
+          reason: reason || 'ড্যামেজ বা নষ্ট স্টক প্রত্যাহার',
+        },
+      })
+
       return NextResponse.json({ success: true, data: result })
     }
 
     if (action === 'EDIT_PRODUCT') {
       const { name, sellingPrice, purchasePrice, warrantyMonths } = body
 
+      const before = await prisma.product.findUnique({ where: { id: productId } })
       const updated = await prisma.product.update({
         where: { id: productId },
         data: {
@@ -340,6 +386,28 @@ export async function PATCH(req: NextRequest) {
           sellingPrice: sellingPrice !== undefined ? Number(sellingPrice) : undefined,
           purchasePrice: purchasePrice !== undefined ? Number(purchasePrice) : undefined,
           warrantyMonths: warrantyMonths !== undefined ? Number(warrantyMonths) : undefined,
+        },
+      })
+
+      await recordAuditLog({
+        userId: user.id,
+        action: 'UPDATE',
+        entity: 'Product',
+        entityId: updated.id,
+        ipAddress: extractRequestIp(req),
+        oldValues: before
+          ? {
+              name: before.name,
+              purchasePrice: Number(before.purchasePrice),
+              sellingPrice: Number(before.sellingPrice),
+              warrantyMonths: before.warrantyMonths,
+            }
+          : undefined,
+        newValues: {
+          name: updated.name,
+          purchasePrice: Number(updated.purchasePrice),
+          sellingPrice: Number(updated.sellingPrice),
+          warrantyMonths: updated.warrantyMonths,
         },
       })
 

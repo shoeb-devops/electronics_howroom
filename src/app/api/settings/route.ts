@@ -7,6 +7,7 @@ import {
   resolveEffectivePermissions,
   serializePermissions,
 } from '@/lib/roles'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 const DEFAULT_SETTINGS: Record<string, { value: string; group: string; description: string }> = {
   showroomName: {
@@ -334,6 +335,14 @@ export async function POST(req: NextRequest) {
         }
       })
 
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'UPDATE',
+        entity: 'Setting',
+        ipAddress: extractRequestIp(req),
+        newValues: incoming,
+      })
+
       return NextResponse.json({ success: true })
     }
 
@@ -350,6 +359,15 @@ export async function POST(req: NextRequest) {
           type: 'MANUAL',
           status: 'COMPLETED',
         },
+      })
+
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'BACKUP',
+        entity: 'Backup',
+        entityId: backup.id,
+        ipAddress: extractRequestIp(req),
+        newValues: { filename: backup.filename, size: backup.size },
       })
 
       return NextResponse.json({ success: true, data: backup }, { status: 201 })
@@ -373,6 +391,20 @@ export async function POST(req: NextRequest) {
           accountNumber: accountNumber ? String(accountNumber).trim() : null,
           balance: Number(balance || 0),
           branchId: mainBranch.id,
+        },
+      })
+
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'CREATE',
+        entity: 'CashAccount',
+        entityId: acc.id,
+        ipAddress: extractRequestIp(req),
+        newValues: {
+          name: acc.name,
+          type: acc.type,
+          accountNumber: acc.accountNumber,
+          balance: Number(acc.balance),
         },
       })
 
@@ -609,14 +641,21 @@ export async function POST(req: NextRequest) {
         },
       })
 
-      await prisma.auditLog.create({
-        data: {
-          userId: auth.user.id,
-          action: 'UPDATE',
-          entity: 'User',
-          entityId: updated.id,
-          oldValues: JSON.stringify({ role: target.role, isActive: target.isActive }),
-          newValues: JSON.stringify({ role: updated.role, isActive: updated.isActive }),
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'UPDATE',
+        entity: 'User',
+        entityId: updated.id,
+        ipAddress: extractRequestIp(req),
+        oldValues: {
+          username: target.username,
+          role: target.role,
+          isActive: target.isActive,
+        },
+        newValues: {
+          username: updated.username,
+          role: updated.role,
+          isActive: updated.isActive,
         },
       })
 
@@ -661,6 +700,16 @@ export async function POST(req: NextRequest) {
           permissions: true,
           isActive: true,
         },
+      })
+
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: updated.isActive ? 'ACTIVATE' : 'DEACTIVATE',
+        entity: 'User',
+        entityId: updated.id,
+        ipAddress: extractRequestIp(req),
+        oldValues: { username: target.username, isActive: target.isActive },
+        newValues: { username: updated.username, isActive: updated.isActive },
       })
 
       return NextResponse.json({

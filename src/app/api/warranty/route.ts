@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { requireAuthorized } from '@/lib/auth'
 import { generateReference } from '@/lib/utils'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 export async function GET() {
   try {
@@ -100,6 +101,15 @@ export async function POST(req: NextRequest) {
         return claim
       })
 
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'CREATE',
+        entity: 'WarrantyClaim',
+        entityId: result.id,
+        ipAddress: extractRequestIp(req),
+        newValues: { reference: result.reference, warrantyId, issue: result.issue },
+      })
+
       return NextResponse.json({ success: true, data: result }, { status: 201 })
     }
 
@@ -124,6 +134,20 @@ export async function POST(req: NextRequest) {
           estimatedCost: Number(estimatedCost || 0),
           notes: notes ? String(notes).trim() : null,
           status: 'RECEIVED',
+        },
+      })
+
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'CREATE',
+        entity: 'ServiceRepair',
+        entityId: repair.id,
+        ipAddress: extractRequestIp(req),
+        newValues: {
+          reference: repair.reference,
+          customerName: repair.customerName,
+          productName: repair.productName,
+          estimatedCost: Number(repair.estimatedCost),
         },
       })
 
@@ -173,6 +197,15 @@ export async function PATCH(req: NextRequest) {
         return claim
       })
 
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'UPDATE',
+        entity: 'WarrantyClaim',
+        entityId: claimId,
+        ipAddress: extractRequestIp(req),
+        newValues: { reference: result.reference, status, resolution, cost },
+      })
+
       return NextResponse.json({ success: true, data: result })
     }
 
@@ -192,6 +225,15 @@ export async function PATCH(req: NextRequest) {
           completedDate: status === 'READY' ? new Date() : undefined,
           deliveredDate: status === 'DELIVERED' ? new Date() : undefined,
         },
+      })
+
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'UPDATE',
+        entity: 'ServiceRepair',
+        entityId: repairId,
+        ipAddress: extractRequestIp(req),
+        newValues: { reference: updated.reference, status, actualCost, diagnosis },
       })
 
       return NextResponse.json({ success: true, data: updated })

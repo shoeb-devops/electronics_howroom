@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { verifyPassword, createToken, getSession } from '@/lib/auth'
 import { seedDatabase } from '@/lib/seedDatabase'
 import { resolveEffectivePermissions } from '@/lib/roles'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 export async function GET(req: NextRequest) {
   try {
@@ -121,6 +122,20 @@ export async function POST(req: NextRequest) {
       data: { lastLogin: new Date() },
     })
 
+    await recordAuditLog({
+      userId: user.id,
+      action: 'LOGIN',
+      entity: 'Auth',
+      entityId: user.id,
+      ipAddress: extractRequestIp(req),
+      newValues: {
+        username: user.username,
+        fullName: user.fullName,
+        role: user.role,
+        branch: user.branch?.name || 'Main Outlet',
+      },
+    })
+
     const response = NextResponse.json({
       success: true,
       user: {
@@ -150,7 +165,21 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(req: NextRequest) {
+  const session = await getSession()
+  if (session?.userId) {
+    await recordAuditLog({
+      userId: session.userId,
+      action: 'LOGOUT',
+      entity: 'Auth',
+      entityId: session.userId,
+      ipAddress: extractRequestIp(req),
+      newValues: {
+        username: session.username,
+        role: session.role,
+      },
+    })
+  }
   const response = NextResponse.json({ success: true, message: 'Logged out' })
   response.cookies.delete('auth-token')
   return response

@@ -4,6 +4,7 @@ import { requireAuthorized } from '@/lib/auth'
 import { processPurchase } from '@/lib/inventorySales'
 import { generateReference } from '@/lib/utils'
 import { createBalancedJournalEntry, resolveCashAccount, resolvePaymentAccountCode } from '@/lib/accounting'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 export async function GET() {
   try {
@@ -223,6 +224,21 @@ export async function POST(req: NextRequest) {
         return { payment, settledInvoicesCount: updatedPurchases.length }
       })
 
+      await recordAuditLog({
+        userId: user.id,
+        action: 'PAYMENT',
+        entity: 'SupplierPayment',
+        entityId: result.payment.id,
+        ipAddress: extractRequestIp(req),
+        newValues: {
+          reference: result.payment.reference,
+          supplierId,
+          amount: payAmount,
+          paymentMethod,
+          settledInvoicesCount: result.settledInvoicesCount,
+        },
+      })
+
       return NextResponse.json({ success: true, data: result })
     }
 
@@ -244,6 +260,19 @@ export async function POST(req: NextRequest) {
         },
       })
 
+      await recordAuditLog({
+        userId: user.id,
+        action: 'CREATE',
+        entity: 'Supplier',
+        entityId: newSupplier.id,
+        ipAddress: extractRequestIp(req),
+        newValues: {
+          name: newSupplier.name,
+          company: newSupplier.company,
+          phone: newSupplier.phone,
+        },
+      })
+
       return NextResponse.json({ success: true, data: newSupplier }, { status: 201 })
     }
 
@@ -257,6 +286,22 @@ export async function POST(req: NextRequest) {
       paymentMethod: body.paymentMethod || 'CASH',
       accountId: body.accountId || cashAcc?.id,
       notes: body.notes,
+    })
+
+    await recordAuditLog({
+      userId: user.id,
+      action: 'CREATE',
+      entity: 'Purchase',
+      entityId: result.id,
+      ipAddress: extractRequestIp(req),
+      newValues: {
+        reference: result.reference,
+        supplierId: result.supplierId,
+        totalAmount: Number(result.totalAmount),
+        paidAmount: Number(result.paidAmount),
+        dueAmount: Number(result.dueAmount),
+        paymentMethod: body.paymentMethod || 'CASH',
+      },
     })
 
     return NextResponse.json({ success: true, data: result }, { status: 201 })

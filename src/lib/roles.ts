@@ -10,6 +10,7 @@ export type ModuleKey =
   | 'reports'
   | 'warranty'
   | 'returns'
+  | 'audit'
   | 'settings'
 
 export interface ModuleDefinition {
@@ -121,6 +122,14 @@ export const APP_MODULES: ModuleDefinition[] = [
     shortLabel: 'রিটার্ন ও পলিসি',
     label: 'Returns & Policy (রিটার্ন নীতিমালা)',
     description: 'বিক্রয়/ক্রয় রিটার্ন, ক্রেডিট নোট ও শোরুম রিটার্ন নীতিমালা',
+  },
+  {
+    key: 'audit',
+    href: '/audit',
+    shortLabel: 'অডিট লগ',
+    label: 'Audit Log (অডিট ট্রেল)',
+    description: 'কোন ইউজার কখন কী কাজ করেছে তার পূর্ণাঙ্গ হিস্ট্রি ও ট্রেল',
+    adminOnly: true,
   },
   {
     key: 'settings',
@@ -318,7 +327,7 @@ export function sanitizeModulesForRole(role: string, rawModules: unknown): Modul
   const input = Array.isArray(rawModules) ? rawModules : []
   const filtered = input.filter(
     (m): m is ModuleKey =>
-      typeof m === 'string' && VALID_MODULE_SET.has(m) && m !== 'settings'
+      typeof m === 'string' && VALID_MODULE_SET.has(m) && m !== 'settings' && m !== 'audit'
   )
   const unique = Array.from(new Set<ModuleKey>(filtered))
   return unique.length > 0 ? unique : ['dashboard']
@@ -425,7 +434,7 @@ export function canAccessRoute(
   if (pathname === '/') return true
   const mod = getModuleForPath(pathname)
   if (!mod) return false
-  if (mod === 'settings') return false
+  if (mod === 'settings' || mod === 'audit') return false
   const effectiveModules =
     Array.isArray(allowedModules) && allowedModules.length > 0
       ? allowedModules

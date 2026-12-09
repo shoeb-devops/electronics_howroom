@@ -224,22 +224,22 @@ export async function collectInstallmentPayment(params: CollectInstallmentPaymen
       tx
     )
 
-    if (discountAmount > 0) {
-      await tx.auditLog.create({
-        data: {
-          userId: params.userId,
-          action: 'DISCOUNT',
-          entity: 'InstallmentPlan',
-          entityId: plan.id,
-          newValues: JSON.stringify({
-            planRef: plan.reference,
-            cashPaid: payAmount,
-            discountAmount,
-            notes: params.notes,
-          }),
-        },
-      })
-    }
+    await tx.auditLog.create({
+      data: {
+        userId: params.userId,
+        action: discountAmount > 0 ? 'DISCOUNT' : 'PAYMENT',
+        entity: 'InstallmentPlan',
+        entityId: plan.id,
+        newValues: JSON.stringify({
+          planRef: plan.reference,
+          customerName: plan.customer.name,
+          cashPaid: payAmount,
+          discountAmount,
+          paymentMethod: params.paymentMethod || 'CASH',
+          notes: params.notes,
+        }),
+      },
+    })
 
     return {
       payment,

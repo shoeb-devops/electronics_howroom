@@ -27,7 +27,10 @@ export async function proxy(request: NextRequest) {
     if (!session) {
       return NextResponse.json({ error: 'অনুমোদিত নয় (Unauthorized)' }, { status: 401 })
     }
-    if (pathname.startsWith('/api/settings') && !isAdminRole(session.role)) {
+    if (
+      (pathname.startsWith('/api/settings') || pathname.startsWith('/api/audit')) &&
+      !isAdminRole(session.role)
+    ) {
       return NextResponse.json({ error: 'এই সেকশনে প্রবেশাধিকার নেই (Forbidden)' }, { status: 403 })
     }
     return NextResponse.next()
@@ -40,8 +43,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl)
   }
 
-  // Settings page is strictly Admin only
-  if (pathname.startsWith('/settings') && !isAdminRole(session.role)) {
+  // Settings & Audit Log pages are strictly Admin only
+  if ((pathname.startsWith('/settings') || pathname.startsWith('/audit')) && !isAdminRole(session.role)) {
     return NextResponse.redirect(new URL('/?unauthorized=1', request.url))
   }
 

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { requireAuthorized } from '@/lib/auth'
 import { generateReference } from '@/lib/utils'
 import { createBalancedJournalEntry } from '@/lib/accounting'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 export async function GET(req: NextRequest) {
   try {
@@ -147,6 +148,20 @@ export async function POST(req: NextRequest) {
           : undefined,
       },
       include: { guarantors: true },
+    })
+
+    await recordAuditLog({
+      userId: auth.user.id,
+      action: 'CREATE',
+      entity: 'Customer',
+      entityId: customer.id,
+      ipAddress: extractRequestIp(req),
+      newValues: {
+        name: customer.name,
+        phone: customer.phone,
+        area: customer.area,
+        hasGuarantor: Boolean(customer.guarantors?.length),
+      },
     })
 
     return NextResponse.json(
@@ -407,21 +422,24 @@ export async function PATCH(req: NextRequest) {
           tx
         )
 
-        if (discountAmount > 0) {
-          await tx.auditLog.create({
-            data: {
-              userId: user.id,
-              action: 'DISCOUNT',
-              entity: 'CustomerDue',
-              entityId: customer.id,
-              newValues: JSON.stringify({
-                cashPaid: payAmount,
-                discountAmount,
-                notes: body.notes,
-              }),
-            },
-          })
-        }
+        await tx.auditLog.create({
+          data: {
+            userId: user.id,
+            action: discountAmount > 0 ? 'DISCOUNT' : 'PAYMENT',
+            entity: 'CustomerDue',
+            entityId: customer.id,
+            ipAddress: extractRequestIp(req),
+            newValues: JSON.stringify({
+              customerName: customer.name,
+              reference: payRef,
+              cashPaid: payAmount,
+              discountAmount,
+              paymentMethod: methodUpper,
+              updatedSalesCount: updatedSales.length,
+              notes: body.notes,
+            }),
+          },
+        })
 
         return { payment, discountAmount, updatedSalesCount: updatedSales.length }
       })
@@ -434,6 +452,7 @@ export async function PATCH(req: NextRequest) {
       const auth = await requireAuthorized({ requireEdit: true })
       if (!auth.ok) return auth.response
 
+      const beforeCustomer = await prisma.customer.findUnique({ where: { id: customerId } })
       const updatedCustomer = await prisma.customer.update({
         where: { id: customerId },
         data: {
@@ -473,6 +492,26 @@ export async function PATCH(req: NextRequest) {
           })
         }
       }
+
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'UPDATE',
+        entity: 'Customer',
+        entityId: updatedCustomer.id,
+        ipAddress: extractRequestIp(req),
+        oldValues: beforeCustomer
+          ? {
+              name: beforeCustomer.name,
+              phone: beforeCustomer.phone,
+              area: beforeCustomer.area,
+            }
+          : undefined,
+        newValues: {
+          name: updatedCustomer.name,
+          phone: updatedCustomer.phone,
+          area: updatedCustomer.area,
+        },
+      })
 
       return NextResponse.json({ success: true, data: updatedCustomer })
     }

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import { requireAuthorized } from '@/lib/auth'
 import { processSale } from '@/lib/inventorySales'
 import { resolveCashAccount } from '@/lib/accounting'
+import { extractRequestIp, recordAuditLog } from '@/lib/audit'
 
 export async function GET(req: NextRequest) {
   try {
@@ -68,6 +69,25 @@ export async function POST(req: NextRequest) {
       accountId: cashAcc?.id,
       installmentPlan: body.installmentPlan,
       notes: body.notes,
+    })
+
+    await recordAuditLog({
+      userId: auth.user.id,
+      action: discountAmount > 0 ? 'CREATE_WITH_DISCOUNT' : 'CREATE',
+      entity: 'Sale',
+      entityId: result.sale.id,
+      ipAddress: extractRequestIp(req),
+      newValues: {
+        invoiceNumber: result.invoiceNumber,
+        saleType: result.sale.saleType,
+        subtotal: Number(result.sale.subtotal),
+        discount: Number(result.sale.discount),
+        totalAmount: Number(result.totalAmount),
+        paidAmount: Number(result.paidAmount),
+        dueAmount: Number(result.dueAmount),
+        paymentMethod: result.sale.paymentMethod,
+        customerId: result.sale.customerId,
+      },
     })
 
     return NextResponse.json({ success: true, data: result }, { status: 201 })
