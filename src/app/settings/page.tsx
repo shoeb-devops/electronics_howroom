@@ -32,6 +32,10 @@ import {
   ShieldAlert,
   UserCheck,
   UserX,
+  Trash2,
+  Clock,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react'
 
 export default function SettingsPage() {
@@ -54,6 +58,10 @@ export default function SettingsPage() {
     returnConditionText: '',
     smsGateway: 'BulkSMSBD',
     smsSenderId: 'ROYAL-TAJ',
+    autoPruneEnabled: 'true',
+    auditRetentionDays: '90',
+    lastAutoCleanupAt: '',
+    lastAutoCleanupSummary: '',
   })
 
   // Cash Accounts, Users, Backups & Stats
@@ -61,6 +69,7 @@ export default function SettingsPage() {
   const [users, setUsers] = useState<any[]>([])
   const [backups, setBackups] = useState<any[]>([])
   const [dbStats, setDbStats] = useState<any>(null)
+  const [cleaning, setCleaning] = useState(false)
   const [staffSearch, setStaffSearch] = useState('')
   const [staffRoleFilter, setStaffRoleFilter] = useState('ALL')
 
@@ -172,6 +181,81 @@ export default function SettingsPage() {
   const handleDownloadBackup = () => {
     window.location.href = '/api/settings?downloadBackup=1'
     setTimeout(() => loadSettings(), 1500)
+  }
+
+  const handleSaveRetention = async () => {
+    setSaving(true)
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'SAVE_RETENTION_SETTINGS',
+          autoPruneEnabled: settings.autoPruneEnabled === 'true',
+          auditRetentionDays: Number(settings.auditRetentionDays || 90),
+        }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        alert('অটো-ডিলিট ও রিটেনশন পলিসি সফলভাবে সংরক্ষিত হয়েছে!')
+        loadSettings()
+      } else {
+        alert(`ত্রুটি: ${data.error}`)
+      }
+    } catch (err: any) {
+      alert(`ব্যর্থ হয়েছে: ${err.message}`)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleRunCleanupNow = async () => {
+    const days = Number(settings.auditRetentionDays || 90)
+    if (
+      !confirm(
+        `আপনি কি ${days} দিনের পুরোনো LOGIN/LOGOUT অডিট লগ, মেয়াদোত্তীর্ণ সেশন ও পুরোনো ব্যাকআপ হিস্ট্রি এখনই পরিষ্কার করতে চান? (বিক্রয়, কিস্তি ও হিসাবের কোনো তথ্য মুছবে না)`
+      )
+    ) {
+      return
+    }
+    setCleaning(true)
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'RUN_CLEANUP_NOW',
+          retentionDays: days,
+        }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        const d = data.data
+        alert(
+          `ক্লিনআপ সম্পন্ন! মুছে ফেলা হয়েছে: ${d.deletedAuthLogs}টি LOGIN/LOGOUT লগ, ${d.deletedSessions}টি মেয়াদোত্তীর্ণ সেশন, ${d.deletedBackups}টি পুরোনো ব্যাকআপ লগ।`
+        )
+        loadSettings()
+      } else {
+        alert(`ত্রুটি: ${data.error}`)
+      }
+    } catch (err: any) {
+      alert(`ক্লিনআপ ব্যর্থ হয়েছে: ${err.message}`)
+    } finally {
+      setCleaning(false)
+    }
+  }
+
+  const handleArchiveAndClean = () => {
+    const days = Number(settings.auditRetentionDays || 90)
+    if (
+      !confirm(
+        `${days} দিনের পুরোনো LOGIN/LOGOUT লগগুলো আগে JSON ফাইলে ডাউনলোড/আর্কাইভ হয়ে তারপর ডাটাবেজ থেকে পরিষ্কার হবে। এগোতে চান?`
+      )
+    ) {
+      return
+    }
+    window.location.href = `/api/settings?archivePruneAudit=1&days=${days}`
+    setTimeout(() => loadSettings(), 2000)
   }
 
   const handleAddAccount = async (e: React.FormEvent) => {
@@ -1005,32 +1089,221 @@ export default function SettingsPage() {
               </p>
             </div>
 
-            {dbStats && (
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-500">ডাটাবেস সাইজ</span>
-                  <p className="text-base font-black text-indigo-700 mt-0.5 flex items-center gap-1">
-                    <HardDrive size={15} /> {formatBytes(dbStats.sizeBytes)}
+            {dbStats && (() => {
+              const limitBytes = dbStats.storageLimitBytes || 1024 * 1024 * 1024
+              const usedBytes = Number(dbStats.sizeBytes || 0)
+              const usedMb = (usedBytes / (1024 * 1024)).toFixed(1)
+              const limitMb = Math.round(limitBytes / (1024 * 1024))
+              const usedPct = Math.min(100, (usedBytes / limitBytes) * 100)
+              const barColor =
+                usedPct >= 85
+                  ? 'bg-rose-600'
+                  : usedPct >= 65
+                  ? 'bg-amber-500'
+                  : 'bg-emerald-600'
+              const badgeColor =
+                usedPct >= 85
+                  ? 'bg-rose-50 text-rose-700 border-rose-200'
+                  : usedPct >= 65
+                  ? 'bg-amber-50 text-amber-800 border-amber-200'
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+
+              return (
+                <div className="space-y-4">
+                  {/* 1 GB Neon Free Storage Progress Bar */}
+                  <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-50 via-white to-indigo-50/40 border border-slate-200 space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <HardDrive size={17} className="text-indigo-600" />
+                        <span className="text-xs font-black text-slate-900">
+                          Neon PostgreSQL ফ্রি স্টোরেজ ব্যবহার (১ GB লিমিট)
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono font-black text-slate-800">
+                          {usedMb} MB / {limitMb} MB
+                        </span>
+                        <span
+                          className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${badgeColor}`}
+                        >
+                          {usedPct.toFixed(1)}% Used
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="w-full h-3 bg-slate-200/80 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${barColor}`}
+                        style={{ width: `${Math.max(usedPct, 1.5)}%` }}
+                      />
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <span>
+                        বাকি ফ্রি স্পেস: <strong className="text-slate-700">{formatBytes(Math.max(0, limitBytes - usedBytes))}</strong>
+                      </span>
+                      <span>
+                        {usedPct < 65
+                          ? '✓ স্টোরেজ একদম নিরাপদ অবস্থায় আছে'
+                          : usedPct < 85
+                          ? '⚠️ স্টোরেজ মাঝারি পর্যায়ে — পুরোনো লগ আর্কাইভ ও ক্লিন করুন'
+                          : '🚨 স্টোরেজ প্রায় পূর্ণ — এখনই অপ্রয়োজনীয় লগ পরিষ্কার করুন'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Table Record Counters */}
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 text-xs">
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-500">ডাটাবেস সাইজ</span>
+                      <p className="text-base font-black text-indigo-700 mt-0.5 flex items-center gap-1">
+                        <HardDrive size={15} /> {formatBytes(dbStats.sizeBytes)}
+                      </p>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-500">পণ্য মডেল</span>
+                      <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.productsCount} টি</p>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-500">মোট ইনভয়েস</span>
+                      <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.salesCount} টি</p>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-500">নিবন্ধিত গ্রাহক</span>
+                      <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.customersCount} জন</p>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-500">জার্নাল এন্ট্রি</span>
+                      <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.journalsCount} টি</p>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
+                      <span className="text-[10px] font-bold text-slate-500">মোট অডিট লগ</span>
+                      <p className="text-base font-black text-slate-900 mt-0.5">
+                        {dbStats.cleanupPreview?.totalAuditLogs ?? 0} টি
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )
+            })()}
+
+            {/* Automated Auto-Delete & Archive Control Panel */}
+            <div className="p-5 rounded-2xl bg-indigo-50/40 border border-indigo-200/80 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                    <Sparkles size={16} className="text-indigo-600" />
+                    স্বয়ংক্রিয় অটো-ডিলিট ও লগ আর্কাইভ সিস্টম (Auto-Prune Automation)
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    প্রতিদিন স্বয়ংক্রিয়ভাবে নির্ধারিত দিনের পুরোনো LOGIN / LOGOUT লগ, মেয়াদোত্তীর্ণ সেশন ও অতিরিক্ত ব্যাকআপ লগ পরিষ্কার করবে
                   </p>
                 </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-500">পণ্য মডেল</span>
-                  <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.productsCount} টি</p>
+
+                <label className="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white border border-indigo-200 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={settings.autoPruneEnabled === 'true'}
+                    onChange={(e) =>
+                      setSettings({
+                        ...settings,
+                        autoPruneEnabled: e.target.checked ? 'true' : 'false',
+                      })
+                    }
+                    className="w-4 h-4 accent-indigo-600"
+                  />
+                  <span className="text-xs font-black text-slate-800">
+                    অটো-ডিলিট চালু ({settings.autoPruneEnabled === 'true' ? 'Active' : 'Paused'})
+                  </span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                  <label className="block text-[11px] font-bold text-slate-500 mb-1.5">
+                    কত দিনের পুরোনো LOGIN/LOGOUT লগ মুছবে?
+                  </label>
+                  <select
+                    value={settings.auditRetentionDays || '90'}
+                    onChange={(e) =>
+                      setSettings({ ...settings, auditRetentionDays: e.target.value })
+                    }
+                    className="w-full p-2 rounded-lg border border-slate-300 font-bold text-slate-800 bg-slate-50"
+                  >
+                    <option value="90">৯০ দিন (3 Months — প্রস্তাবিত)</option>
+                    <option value="180">১৮০ দিন (6 Months)</option>
+                  </select>
                 </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-500">মোট ইনভয়েস</span>
-                  <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.salesCount} টি</p>
+
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                  <span className="block text-[11px] font-bold text-slate-500">
+                    ক্লিনের উপযোগী পুরোনো লগ
+                  </span>
+                  <p className="text-lg font-black text-indigo-700 mt-1">
+                    {dbStats?.cleanupPreview?.prunableAuthLogs ?? 0} টি লগ
+                  </p>
+                  <p className="text-[10px] text-slate-500">
+                    মোট LOGIN/LOGOUT: {dbStats?.cleanupPreview?.totalAuthLogs ?? 0} টি • মেয়াদোত্তীর্ণ সেশন:{' '}
+                    {dbStats?.cleanupPreview?.expiredSessions ?? 0} টি
+                  </p>
                 </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-500">নিবন্ধিত গ্রাহক</span>
-                  <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.customersCount} জন</p>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <span className="text-[10px] font-bold text-slate-500">জার্নাল এন্ট্রি</span>
-                  <p className="text-base font-black text-slate-900 mt-0.5">{dbStats.journalsCount} টি</p>
+
+                <div className="bg-white p-3.5 rounded-xl border border-slate-200">
+                  <span className="block text-[11px] font-bold text-slate-500 flex items-center gap-1">
+                    <Clock size={12} className="text-indigo-500" /> সর্বশেষ অটো-ক্লিনআপ
+                  </span>
+                  <p className="text-xs font-bold text-slate-800 mt-1">
+                    {settings.lastAutoCleanupAt
+                      ? new Date(settings.lastAutoCleanupAt).toLocaleString('en-GB')
+                      : 'এখনো চালানো হয়নি'}
+                  </p>
+                  {settings.lastAutoCleanupSummary && (
+                    <p className="text-[10px] text-slate-500 mt-0.5 truncate" title={settings.lastAutoCleanupSummary}>
+                      {settings.lastAutoCleanupSummary}
+                    </p>
+                  )}
                 </div>
               </div>
-            )}
+
+              <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-900 font-semibold flex items-start gap-2">
+                <CheckCircle2 size={15} className="text-emerald-600 shrink-0 mt-0.5" />
+                <span>
+                  নিরাপত্তা নিশ্চয়তা: অটো-ডিলিট শুধুমাত্র পুরোনো LOGIN / LOGOUT লগ, মেয়াদোত্তীর্ণ সেশন ও ৩০টির বেশি পুরোনো ব্যাকআপ হিস্ট্রি পরিষ্কার করে — কোনো বিক্রয়, কিস্তি, বাকি, ডিসকাউন্ট, স্টক বা জার্নাল হিসাব কখনোই মুছবে না।
+                </span>
+              </div>
+
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleSaveRetention}
+                  disabled={saving}
+                  className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
+                >
+                  <Save size={15} />
+                  অটো-ডিলিট পলিসি সেভ করুন
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleArchiveAndClean}
+                  disabled={cleaning}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
+                >
+                  <Download size={15} />
+                  পুরোনো লগ আর্কাইভ ও ক্লিন করুন ({settings.auditRetentionDays}d)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRunCleanupNow}
+                  disabled={cleaning}
+                  className="bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xs flex items-center gap-2 cursor-pointer"
+                >
+                  <Trash2 size={15} />
+                  {cleaning ? 'ক্লিন হচ্ছে...' : 'এখনই ক্লিনআপ চালান'}
+                </button>
+              </div>
+            </div>
 
             <div className="flex flex-wrap gap-3">
               <button

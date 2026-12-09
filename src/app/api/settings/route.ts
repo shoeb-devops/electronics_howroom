@@ -8,6 +8,13 @@ import {
   serializePermissions,
 } from '@/lib/roles'
 import { extractRequestIp, recordAuditLog } from '@/lib/audit'
+import {
+  NEON_FREE_STORAGE_LIMIT_BYTES,
+  archiveAndPruneAuthLogs,
+  getCleanupPreview,
+  maybeRunOpportunisticCleanup,
+  runDatabaseCleanup,
+} from '@/lib/dbMaintenance'
 
 const DEFAULT_SETTINGS: Record<string, { value: string; group: string; description: string }> = {
   showroomName: {
@@ -69,6 +76,26 @@ const DEFAULT_SETTINGS: Record<string, { value: string; group: string; descripti
     value: 'ROYAL-TAJ',
     group: 'SMS',
     description: 'SMS Sender ID',
+  },
+  autoPruneEnabled: {
+    value: 'true',
+    group: 'MAINTENANCE',
+    description: 'Automatically prune old LOGIN/LOGOUT audit logs and expired sessions',
+  },
+  auditRetentionDays: {
+    value: '90',
+    group: 'MAINTENANCE',
+    description: 'Retention days before pruning LOGIN/LOGOUT audit logs (90 or 180)',
+  },
+  lastAutoCleanupAt: {
+    value: '',
+    group: 'MAINTENANCE',
+    description: 'Last automated database cleanup timestamp',
+  },
+  lastAutoCleanupSummary: {
+    value: '',
+    group: 'MAINTENANCE',
+    description: 'Last automated database cleanup summary',
   },
 }
 
@@ -167,6 +194,26 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url)
     const downloadBackup = searchParams.get('downloadBackup')
+    const archivePruneAudit = searchParams.get('archivePruneAudit')
+
+    // Archive old LOGIN/LOGOUT logs as JSON and prune them from DB in one click
+    if (archivePruneAudit === '1') {
+      const days = Number(searchParams.get('days') || 90) === 180 ? 180 : 90
+      const archived = await archiveAndPruneAuthLogs(days, auth.user.id)
+      const fileBuffer = Buffer.from(archived.archiveJson, 'utf-8')
+      const dateStr = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+      const filename = `royal_taj_auth_audit_archive_${days}d_${dateStr}.json`
+
+      return new NextResponse(fileBuffer, {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Content-Length': String(fileBuffer.length),
+          'X-Archived-Count': String(archived.archivedCount),
+        },
+      })
+    }
 
     // Stream PostgreSQL full JSON snapshot for download (serverless-compatible)
     if (downloadBackup === '1') {
@@ -194,6 +241,8 @@ export async function GET(req: NextRequest) {
       })
     }
 
+    await maybeRunOpportunisticCleanup(auth.user.id)
+
     const [
       settingsRows,
       mainBranch,
@@ -204,6 +253,7 @@ export async function GET(req: NextRequest) {
       salesCount,
       customersCount,
       journalsCount,
+      cleanupPreview,
     ] = await Promise.all([
       prisma.setting.findMany(),
       prisma.branch.findFirst({ where: { isMain: true } }),
@@ -228,6 +278,7 @@ export async function GET(req: NextRequest) {
       prisma.sale.count(),
       prisma.customer.count({ where: { isActive: true } }),
       prisma.journalEntry.count(),
+      getCleanupPreview(),
     ])
 
     const settingsMap: Record<string, string> = {}
@@ -278,10 +329,12 @@ export async function GET(req: NextRequest) {
         dbStats: {
           engine: 'PostgreSQL',
           sizeBytes: dbSizeBytes,
+          storageLimitBytes: NEON_FREE_STORAGE_LIMIT_BYTES,
           productsCount,
           salesCount,
           customersCount,
           journalsCount,
+          cleanupPreview,
         },
       },
     })
@@ -719,6 +772,57 @@ export async function POST(req: NextRequest) {
           effectivePermissions: resolveEffectivePermissions(updated.role, updated.permissions),
         },
       })
+    }
+
+    if (action === 'SAVE_RETENTION_SETTINGS') {
+      const enabled = body.autoPruneEnabled === false || body.autoPruneEnabled === 'false' ? 'false' : 'true'
+      const days = Number(body.auditRetentionDays) === 180 ? '180' : '90'
+
+      await Promise.all([
+        prisma.setting.upsert({
+          where: { key: 'autoPruneEnabled' },
+          update: { value: enabled },
+          create: {
+            key: 'autoPruneEnabled',
+            value: enabled,
+            group: 'MAINTENANCE',
+            description: 'Automatically prune old LOGIN/LOGOUT audit logs and expired sessions',
+          },
+        }),
+        prisma.setting.upsert({
+          where: { key: 'auditRetentionDays' },
+          update: { value: days },
+          create: {
+            key: 'auditRetentionDays',
+            value: days,
+            group: 'MAINTENANCE',
+            description: 'Retention days before pruning LOGIN/LOGOUT audit logs (90 or 180)',
+          },
+        }),
+      ])
+
+      await recordAuditLog({
+        userId: auth.user.id,
+        action: 'UPDATE',
+        entity: 'Maintenance',
+        ipAddress: extractRequestIp(req),
+        newValues: { autoPruneEnabled: enabled, auditRetentionDays: days },
+      })
+
+      return NextResponse.json({
+        success: true,
+        data: { autoPruneEnabled: enabled, auditRetentionDays: days },
+      })
+    }
+
+    if (action === 'RUN_CLEANUP_NOW') {
+      const days = Number(body.retentionDays) === 180 ? 180 : 90
+      const result = await runDatabaseCleanup({
+        retentionDays: days,
+        userId: auth.user.id,
+        triggerSource: 'MANUAL',
+      })
+      return NextResponse.json({ success: true, data: result })
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 })

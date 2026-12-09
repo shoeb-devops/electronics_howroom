@@ -73,6 +73,7 @@ const ACTION_LABELS: Record<string, { label: string; badge: string }> = {
   ACTIVATE: { label: 'ইউজার সক্রিয়', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   DEACTIVATE: { label: 'ইউজার নিষ্ক্রিয়', badge: 'bg-rose-50 text-rose-700 border-rose-200' },
   BACKUP: { label: 'ডাটা ব্যাকআপ', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
+  CLEANUP: { label: 'অটো ক্লিনআপ (Cleanup)', badge: 'bg-teal-50 text-teal-700 border-teal-200' },
 }
 
 const ENTITY_LABELS: Record<string, string> = {
@@ -96,6 +97,7 @@ const ENTITY_LABELS: Record<string, string> = {
   Setting: 'শোরুম সেটিংস (Setting)',
   CashAccount: 'ক্যাশ/ব্যাংক অ্যাকাউন্ট',
   Backup: 'ডাটাবেজ ব্যাকআপ',
+  Maintenance: 'ডাটাবেজ মেইনটেন্যান্স',
 }
 
 function summarizeDetails(log: AuditLogRow): string {
