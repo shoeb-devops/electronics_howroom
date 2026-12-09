@@ -149,6 +149,8 @@ const RAW_PAIRS: Array<[string, string]> = [
   ['প্রিন্ট করুন', 'Print'],
   ['বিশেষ ছাড় (Discount):', 'Special Discount:'],
   ['মোট বিক্রয় মূল্য (Subtotal):', 'Subtotal:'],
+  ['মোট বিক্রয় মূল্য:', 'Subtotal:'],
+  ['পণ্যের বিবরণ ও সিরিয়াল নম্বর', 'Product Description & Serial No'],
   ['সর্বমোট বিল (Net Total):', 'Net Total:'],
   ['নগদ জমা (Paid):', 'Paid Amount:'],
   ['পরিশোধিত জমা (Paid):', 'Paid Amount:'],

@@ -33,37 +33,122 @@ body {
   background: #64748b;
 }
 
-/* PRINT MEDIA STYLES: Hide website interface, print ONLY the Cash Memo, Receipts, Vouchers or Accounting Reports */
+/* PRINT MEDIA STYLES: Clean full-width A4 portrait layout for Cash Memos, Receipts, Vouchers & Reports */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-
-  #printable-cash-memo, #printable-cash-memo *,
-  #printable-kisti-receipt, #printable-kisti-receipt *,
-  #printable-customer-receipt, #printable-customer-receipt *,
-  #printable-purchase-voucher, #printable-purchase-voucher *,
-  #printable-accounting-report, #printable-accounting-report *,
-  #printable-expense-voucher, #printable-expense-voucher *,
-  #printable-report-area, #printable-report-area *,
-  #printable-warranty-card, #printable-warranty-card *,
-  #printable-return-voucher, #printable-return-voucher * {
-    visibility: visible;
-  }
-
-  #printable-cash-memo, #printable-kisti-receipt, #printable-customer-receipt, #printable-purchase-voucher, #printable-accounting-report, #printable-expense-voucher, #printable-report-area, #printable-warranty-card, #printable-return-voucher {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-    margin: 0;
-    padding: 20px;
-    background: white;
-    color: black;
-  }
-
   @page {
+    size: A4 portrait;
     margin: 10mm;
-    size: auto;
+  }
+
+  html,
+  body {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  aside,
+  header,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  /* Hide every section outside the active printable container */
+  body
+    :not(
+      :has(
+          #printable-cash-memo,
+          #printable-kisti-receipt,
+          #printable-customer-receipt,
+          #printable-purchase-voucher,
+          #printable-accounting-report,
+          #printable-expense-voucher,
+          #printable-report-area,
+          #printable-warranty-card,
+          #printable-return-voucher
+        )
+    ):not(#printable-cash-memo):not(#printable-cash-memo *):not(#printable-kisti-receipt):not(
+      #printable-kisti-receipt *
+    ):not(#printable-customer-receipt):not(#printable-customer-receipt *):not(
+      #printable-purchase-voucher
+    ):not(#printable-purchase-voucher *):not(#printable-accounting-report):not(
+      #printable-accounting-report *
+    ):not(#printable-expense-voucher):not(#printable-expense-voucher *):not(
+      #printable-report-area
+    ):not(#printable-report-area *):not(#printable-warranty-card):not(
+      #printable-warranty-card *
+    ):not(#printable-return-voucher):not(#printable-return-voucher *) {
+    display: none !important;
+  }
+
+  /* Reset fixed/flex-centered/overflow-clipped modal & shell ancestors so print starts at (0,0) */
+  body
+    :has(
+      #printable-cash-memo,
+      #printable-kisti-receipt,
+      #printable-customer-receipt,
+      #printable-purchase-voucher,
+      #printable-accounting-report,
+      #printable-expense-voucher,
+      #printable-report-area,
+      #printable-warranty-card,
+      #printable-return-voucher
+    ) {
+    display: block !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    transform: none !important;
+    backdrop-filter: none !important;
+  }
+
+  #printable-cash-memo,
+  #printable-kisti-receipt,
+  #printable-customer-receipt,
+  #printable-purchase-voucher,
+  #printable-accounting-report,
+  #printable-expense-voucher,
+  #printable-report-area,
+  #printable-warranty-card,
+  #printable-return-voucher {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 16px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  #printable-cash-memo,
+  #printable-kisti-receipt,
+  #printable-customer-receipt,
+  #printable-expense-voucher,
+  #printable-warranty-card,
+  #printable-return-voucher {
+    break-inside: avoid-page;
   }
 }
