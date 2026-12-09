@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { requireAuthorized } from '@/lib/auth'
 import { processSale } from '@/lib/inventorySales'
+import { resolveCashAccount } from '@/lib/accounting'
 
 export async function GET(req: NextRequest) {
   try {
@@ -50,9 +51,10 @@ export async function POST(req: NextRequest) {
     })
     if (!auth.ok) return auth.response
 
-    // Fallback branch and cash account if not provided
+    // Fallback branch and cash account matching paymentMethod
+    const paymentMethod = String(body.paymentMethod || 'CASH').toUpperCase()
     const branch = await prisma.branch.findFirst({ where: { isMain: true } })
-    const cashAcc = await prisma.cashAccount.findFirst({ where: { type: 'CASH' } })
+    const cashAcc = await resolveCashAccount(prisma, paymentMethod, body.accountId)
 
     const result = await processSale({
       customerId: body.customerId,
@@ -62,8 +64,8 @@ export async function POST(req: NextRequest) {
       items: body.items,
       discount: discountAmount,
       paidAmount: body.paidAmount || 0,
-      paymentMethod: body.paymentMethod || 'CASH',
-      accountId: body.accountId || cashAcc?.id,
+      paymentMethod,
+      accountId: cashAcc?.id,
       installmentPlan: body.installmentPlan,
       notes: body.notes,
     })

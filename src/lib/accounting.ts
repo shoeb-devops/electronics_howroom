@@ -23,6 +23,36 @@ export interface CreateJournalEntryParams {
   items: JournalItemInput[]
 }
 
+export function resolvePaymentAccountCode(paymentMethod?: string | null): string {
+  switch (String(paymentMethod || 'CASH').toUpperCase()) {
+    case 'BANK':
+      return '1020'
+    case 'BKASH':
+      return '1030'
+    case 'NAGAD':
+      return '1031'
+    default:
+      return '1010'
+  }
+}
+
+export async function resolveCashAccount(
+  db: TransactionClient,
+  paymentMethod?: string | null,
+  accountId?: string | null
+) {
+  if (accountId) {
+    const byId = await db.cashAccount.findUnique({ where: { id: accountId } })
+    if (byId) return byId
+  }
+  const method = String(paymentMethod || 'CASH').toUpperCase()
+  const type =
+    method === 'BANK' ? 'BANK' : method === 'BKASH' ? 'BKASH' : method === 'NAGAD' ? 'NAGAD' : 'CASH'
+  const byType = await db.cashAccount.findFirst({ where: { type, isActive: true } })
+  if (byType) return byType
+  return db.cashAccount.findFirst({ where: { type: 'CASH', isActive: true } })
+}
+
 /**
  * DOUBLE-ENTRY ACCOUNTING CORE ENGINE
  * Every transaction strictly validates: Sum(Debits) === Sum(Credits)

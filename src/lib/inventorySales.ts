@@ -1,6 +1,6 @@
 import prisma from './prisma'
 import { generateReference } from './utils'
-import { createBalancedJournalEntry, JournalItemInput } from './accounting'
+import { createBalancedJournalEntry, JournalItemInput, resolvePaymentAccountCode } from './accounting'
 
 export interface SaleItemInput {
   productId: string
@@ -117,10 +117,19 @@ export async function processSale(params: ProcessSaleParams) {
       })
     }
 
-    const discount = Number(params.discount || 0)
+    const discount = Math.min(subtotal, Math.max(0, Number(params.discount || 0)))
     const netTotal = subtotal - discount
-    const paidAmount = Number(params.paidAmount || 0)
-    const dueAmount = Math.max(0, netTotal - paidAmount)
+    const paidAmount = Math.min(netTotal, Math.max(0, Number(params.paidAmount || 0)))
+    const baseDueAmount = Math.max(0, netTotal - paidAmount)
+    const servicePercent =
+      params.saleType === 'INSTALLMENT' && params.installmentPlan
+        ? Math.max(0, Number(params.installmentPlan.serviceChargePercent || 0))
+        : 0
+    const serviceCharge =
+      params.saleType === 'INSTALLMENT' && params.installmentPlan && baseDueAmount > 0
+        ? Math.round(((baseDueAmount * servicePercent) / 100) * 100) / 100
+        : 0
+    const dueAmount = baseDueAmount + serviceCharge
 
     // 2. Generate Invoice Number
     const invoiceNumber = await generateReference('INV', tx)
@@ -210,9 +219,7 @@ export async function processSale(params: ProcessSaleParams) {
     let installmentPlanRecord = null
     if (params.saleType === 'INSTALLMENT' && params.installmentPlan) {
       const ip = params.installmentPlan
-      const financed = netTotal - paidAmount
-      const servicePercent = Number(ip.serviceChargePercent || 0)
-      const serviceCharge = (financed * servicePercent) / 100
+      const financed = baseDueAmount
       const totalPayable = financed + serviceCharge
       const count = ip.numberOfInstallments
       const perInstallment = Math.ceil(totalPayable / count)
@@ -255,8 +262,8 @@ export async function processSale(params: ProcessSaleParams) {
           dueDate.setDate(dueDate.getDate() + i * 7)
         }
 
-        const scheduledAmount = i === count ? runningTotal : perInstallment
-        runningTotal -= perInstallment
+        const scheduledAmount = i === count ? runningTotal : Math.min(perInstallment, runningTotal)
+        runningTotal = Math.max(0, runningTotal - scheduledAmount)
 
         await tx.installment.create({
           data: {
@@ -290,7 +297,7 @@ export async function processSale(params: ProcessSaleParams) {
 
       // Update cash/bank account balance
       if (params.accountId) {
-        await tx.cashAccount.update({
+        const updatedAcc = await tx.cashAccount.update({
           where: { id: params.accountId },
           data: { balance: { increment: paidAmount } },
         })
@@ -300,7 +307,7 @@ export async function processSale(params: ProcessSaleParams) {
             accountId: params.accountId,
             type: 'DEPOSIT',
             amount: paidAmount,
-            balanceAfter: 0, // calculate if needed
+            balanceAfter: updatedAcc.balance,
             reference: invoiceNumber,
             sourceType: 'SALE',
             sourceId: sale.id,
@@ -313,16 +320,18 @@ export async function processSale(params: ProcessSaleParams) {
     // 7. DOUBLE ENTRY JOURNAL GENERATION
     // Entry A: Sales Recognition
     // Debits:
-    //   - Cash in Hand / Bank (1010/1020) = paidAmount
+    //   - Cash in Hand / Bank / bKash / Nagad (1010/1020/1030/1031) = paidAmount
     //   - Accounts Receivable / Installment Rec (1100/1110) = dueAmount
     //   - Sales Discount (5060) = discount (if any)
     // Credits:
     //   - Sales Revenue (4010) = subtotal
+    //   - Installment Service Charge Income (4020) = serviceCharge (if any)
     const journalItems: JournalItemInput[] = []
+    const collectionAccountCode = resolvePaymentAccountCode(params.paymentMethod)
 
     if (paidAmount > 0) {
       journalItems.push({
-        accountCode: params.paymentMethod === 'BANK' ? '1020' : '1010',
+        accountCode: collectionAccountCode,
         debit: paidAmount,
         credit: 0,
         description: `Collection from Sale ${invoiceNumber}`,
@@ -354,6 +363,25 @@ export async function processSale(params: ProcessSaleParams) {
       credit: subtotal,
       description: `Revenue from Sale ${invoiceNumber}`,
     })
+
+    if (serviceCharge > 0) {
+      await tx.chartOfAccount.upsert({
+        where: { code: '4020' },
+        update: {},
+        create: {
+          code: '4020',
+          name: 'Installment Service Charge Income (কিস্তি সার্ভিস চার্জ আয়)',
+          type: 'INCOME',
+          isSystem: false,
+        },
+      })
+      journalItems.push({
+        accountCode: '4020',
+        debit: 0,
+        credit: serviceCharge,
+        description: `Installment service charge on Sale ${invoiceNumber}`,
+      })
+    }
 
     await createBalancedJournalEntry(
       {
@@ -547,9 +575,22 @@ export async function processPurchase(params: {
       })
 
       if (params.accountId) {
-        await tx.cashAccount.update({
+        const updatedAcc = await tx.cashAccount.update({
           where: { id: params.accountId },
           data: { balance: { decrement: paidAmount } },
+        })
+
+        await tx.cashTransaction.create({
+          data: {
+            accountId: params.accountId,
+            type: 'WITHDRAWAL',
+            amount: paidAmount,
+            balanceAfter: updatedAcc.balance,
+            reference: payRef,
+            sourceType: 'PURCHASE',
+            sourceId: purchase.id,
+            description: `Supplier Purchase Payment - ${reference}`,
+          },
         })
       }
     }
@@ -557,7 +598,7 @@ export async function processPurchase(params: {
     // 4. BALANCED JOURNAL ENTRY FOR PURCHASE
     // Debit: Merchandise Inventory (1200) = subtotal
     // Credit:
-    //   - Cash/Bank (1010/1020) = paidAmount
+    //   - Cash/Bank/bKash/Nagad (1010/1020/1030/1031) = paidAmount
     //   - Accounts Payable (2010) = dueAmount
     const jItems: JournalItemInput[] = [
       {
@@ -570,7 +611,7 @@ export async function processPurchase(params: {
 
     if (paidAmount > 0) {
       jItems.push({
-        accountCode: params.paymentMethod === 'BANK' ? '1020' : '1010',
+        accountCode: resolvePaymentAccountCode(params.paymentMethod),
         debit: 0,
         credit: paidAmount,
         description: `Payment for Purchase ${reference}`,

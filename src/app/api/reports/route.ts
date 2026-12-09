@@ -70,10 +70,14 @@ export async function GET(req: NextRequest) {
 
       const brandMap: Record<string, { brand: string; units: number; costValue: number; retailValue: number }> = {}
       const items = products.map((p) => {
-        const qty = p.stocks.reduce((sum, s) => sum + s.quantity, 0)
-        const avgCost = Number(p.stocks[0]?.avgCost || p.purchasePrice)
+        let qty = 0
+        let costValue = 0
+        for (const s of p.stocks) {
+          qty += s.quantity
+          costValue += s.quantity * Number(s.avgCost || p.purchasePrice)
+        }
+        const avgCost = qty > 0 ? costValue / qty : Number(p.stocks[0]?.avgCost || p.purchasePrice)
         const sellingPrice = Number(p.sellingPrice)
-        const costValue = qty * avgCost
         const retailValue = qty * sellingPrice
 
         const brandName = p.brand.name
@@ -118,7 +122,10 @@ export async function GET(req: NextRequest) {
 
       const [sales, expenses, products, pnl] = await Promise.all([
         prisma.sale.findMany({
-          where: Object.keys(dateFilter).length ? { saleDate: dateFilter } : undefined,
+          where: {
+            status: { notIn: ['RETURNED', 'CANCELLED'] },
+            ...(Object.keys(dateFilter).length ? { saleDate: dateFilter } : {}),
+          },
           include: {
             items: { include: { product: { include: { brand: true } } } },
           },
@@ -162,8 +169,10 @@ export async function GET(req: NextRequest) {
 
       const brandStockMap: Record<string, number> = {}
       for (const p of products) {
-        const qty = p.stocks.reduce((sum, st) => sum + st.quantity, 0)
-        const val = qty * Number(p.stocks[0]?.avgCost || p.purchasePrice)
+        const val = p.stocks.reduce(
+          (sum, st) => sum + st.quantity * Number(st.avgCost || p.purchasePrice),
+          0
+        )
         brandStockMap[p.brand.name] = (brandStockMap[p.brand.name] || 0) + val
       }
 

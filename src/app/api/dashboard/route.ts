@@ -14,10 +14,11 @@ export async function GET() {
     const tomorrow = new Date(today)
     tomorrow.setDate(tomorrow.getDate() + 1)
 
-    // 1. Today's Sales
+    // 1. Today's Sales (exclude returned & cancelled invoices to align with P&L)
     const todaySales = await prisma.sale.aggregate({
       where: {
         saleDate: { gte: today, lt: tomorrow },
+        status: { notIn: ['RETURNED', 'CANCELLED'] },
       },
       _sum: { totalAmount: true, paidAmount: true, grossProfit: true },
       _count: { id: true },
@@ -62,10 +63,14 @@ export async function GET() {
     }> = []
 
     for (const p of products) {
-      const qty = p.stocks.reduce((acc, s) => acc + s.quantity, 0)
-      const avgCost = Number(p.stocks[0]?.avgCost || p.purchasePrice)
+      let qty = 0
+      let stockVal = 0
+      for (const s of p.stocks) {
+        qty += s.quantity
+        stockVal += s.quantity * Number(s.avgCost || p.purchasePrice)
+      }
       totalUnits += qty
-      totalStockValue += qty * avgCost
+      totalStockValue += stockVal
 
       if (qty <= (p.reorderLevel ?? 1)) {
         lowStockItems.push({
@@ -78,11 +83,12 @@ export async function GET() {
       }
     }
 
-    // 5. General Credit Customer Receivables (exclude INSTALLMENT sales to prevent double counting)
+    // 5. General Credit Customer Receivables (exclude INSTALLMENT & RETURNED/CANCELLED sales)
     const salesReceivables = await prisma.sale.aggregate({
       where: {
         dueAmount: { gt: 0 },
         saleType: { not: 'INSTALLMENT' },
+        status: { notIn: ['RETURNED', 'CANCELLED'] },
       },
       _sum: { dueAmount: true },
     })

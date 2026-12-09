@@ -3,7 +3,7 @@ import prisma from '@/lib/prisma'
 import { requireAuthorized } from '@/lib/auth'
 import { processPurchase } from '@/lib/inventorySales'
 import { generateReference } from '@/lib/utils'
-import { createBalancedJournalEntry } from '@/lib/accounting'
+import { createBalancedJournalEntry, resolveCashAccount, resolvePaymentAccountCode } from '@/lib/accounting'
 
 export async function GET() {
   try {
@@ -107,9 +107,8 @@ export async function POST(req: NextRequest) {
 
     const branch = await prisma.branch.findFirst({ where: { isMain: true } })
     const user = auth.user
-    const cashAcc = await prisma.cashAccount.findFirst({
-      where: body.paymentMethod === 'BANK' ? { type: 'BANK' } : { type: 'CASH' },
-    })
+    const paymentMethod = String(body.paymentMethod || 'CASH').toUpperCase()
+    const cashAcc = await resolveCashAccount(prisma, paymentMethod, body.accountId)
 
     // Action 1: Pay Supplier (কোম্পানি দেনা পরিশোধ)
     if (action === 'PAY_SUPPLIER') {
@@ -173,7 +172,7 @@ export async function POST(req: NextRequest) {
 
         // Deduct from Cash Account
         if (cashAcc) {
-          await tx.cashAccount.update({
+          const updatedAcc = await tx.cashAccount.update({
             where: { id: cashAcc.id },
             data: { balance: { decrement: payAmount } },
           })
@@ -183,7 +182,7 @@ export async function POST(req: NextRequest) {
               accountId: cashAcc.id,
               type: 'WITHDRAWAL',
               amount: payAmount,
-              balanceAfter: 0,
+              balanceAfter: updatedAcc.balance,
               reference: payRef,
               sourceType: 'SUPPLIER_PAYMENT',
               sourceId: payment.id,
@@ -194,7 +193,8 @@ export async function POST(req: NextRequest) {
 
         // DOUBLE-ENTRY BALANCED JOURNAL
         // Debit: Accounts Payable (2010)
-        // Credit: Cash in Hand (1010) or Bank (1020)
+        // Credit: Cash / Bank / bKash / Nagad (1010/1020/1030/1031)
+        const payAccountCode = resolvePaymentAccountCode(paymentMethod)
         await createBalancedJournalEntry(
           {
             description: `Payment to Supplier ${supplier.company || supplier.name}`,
@@ -210,10 +210,10 @@ export async function POST(req: NextRequest) {
                 description: `Reduction of liability to ${supplier.company || supplier.name}`,
               },
               {
-                accountCode: paymentMethod === 'BANK' ? '1020' : '1010',
+                accountCode: payAccountCode,
                 debit: 0,
                 credit: payAmount,
-                description: `Payment made from ${paymentMethod === 'BANK' ? 'Bank' : 'Cash Drawer'}`,
+                description: `Payment made via ${paymentMethod}`,
               },
             ],
           },
