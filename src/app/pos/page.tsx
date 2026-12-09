@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import DashboardShell from '@/components/layout/DashboardShell'
+import DashboardShell, { useAuthPermissions } from '@/components/layout/DashboardShell'
 import {
   ShoppingCart,
   Search,
@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 
 export default function PosPage() {
+  const { canGiveDiscount } = useAuthPermissions()
   const [products, setProducts] = useState<any[]>([])
   const [customers, setCustomers] = useState<any[]>([])
   const [selectedCustomer, setSelectedCustomer] = useState<string>('')
@@ -26,7 +27,8 @@ export default function PosPage() {
   const [selectedBrand, setSelectedBrand] = useState('ALL')
   const [searchTerm, setSearchTerm] = useState('')
   const [cart, setCart] = useState<any[]>([])
-  const [discount, setDiscount] = useState<number>(0)
+  const [discountType, setDiscountType] = useState<'AMOUNT' | 'PERCENT'>('AMOUNT')
+  const [discountInput, setDiscountInput] = useState<number>(0)
   const [paidAmount, setPaidAmount] = useState<number>(0)
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BKASH' | 'NAGAD' | 'BANK'>('CASH')
 
@@ -131,6 +133,11 @@ export default function PosPage() {
   }
 
   const subtotal = cart.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+  const rawDiscount =
+    discountType === 'PERCENT'
+      ? Math.round((subtotal * Math.min(100, Math.max(0, Number(discountInput || 0)))) / 100)
+      : Math.max(0, Number(discountInput || 0))
+  const discount = canGiveDiscount ? Math.min(subtotal, rawDiscount) : 0
   const netTotal = Math.max(0, subtotal - discount)
   const due = Math.max(0, netTotal - paidAmount)
 
@@ -238,7 +245,7 @@ export default function PosPage() {
         setInvoiceSuccess(data.data)
         setMemoModalOpen(true) // Auto-open clean printable cash memo!
         setCart([])
-        setDiscount(0)
+        setDiscountInput(0)
         loadData() // Refresh stock counts
       } else {
         alert(`ত্রুটি: ${data.error}`)
@@ -585,15 +592,56 @@ export default function PosPage() {
                   <span className="font-bold text-slate-900">৳{subtotal.toLocaleString()}</span>
                 </div>
 
-                <div className="flex items-center justify-between text-slate-600">
-                  <span>ডিসকাউন্ট (ছাড় ৳):</span>
-                  <input
-                    type="number"
-                    value={discount || ''}
-                    onChange={(e) => setDiscount(Number(e.target.value))}
-                    className="w-24 text-right p-1 rounded-lg border border-slate-300 font-bold text-slate-900 focus:outline-none"
-                    placeholder="0"
-                  />
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-slate-600 gap-2">
+                    <span className="font-semibold">ডিসকাউন্ট (ছাড়):</span>
+                    {canGiveDiscount ? (
+                      <div className="flex items-center gap-1">
+                        <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden text-[10px] font-bold">
+                          <button
+                            type="button"
+                            onClick={() => setDiscountType('AMOUNT')}
+                            className={`px-2 py-1 cursor-pointer ${
+                              discountType === 'AMOUNT'
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-white text-slate-600'
+                            }`}
+                          >
+                            ৳
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDiscountType('PERCENT')}
+                            className={`px-2 py-1 cursor-pointer ${
+                              discountType === 'PERCENT'
+                                ? 'bg-indigo-600 text-white'
+                                : 'bg-white text-slate-600'
+                            }`}
+                          >
+                            %
+                          </button>
+                        </div>
+                        <input
+                          type="number"
+                          min={0}
+                          max={discountType === 'PERCENT' ? 100 : subtotal}
+                          value={discountInput || ''}
+                          onChange={(e) => setDiscountInput(Math.max(0, Number(e.target.value)))}
+                          className="w-20 text-right p-1 rounded-lg border border-slate-300 font-bold text-slate-900 focus:outline-none"
+                          placeholder="0"
+                        />
+                      </div>
+                    ) : (
+                      <span className="text-[10px] font-bold text-slate-400">
+                        ম্যানেজার/অ্যাডমিন অনুমোদিত
+                      </span>
+                    )}
+                  </div>
+                  {discount > 0 && discountType === 'PERCENT' && (
+                    <p className="text-[10px] text-right font-bold text-rose-600">
+                      ছাড় পরিমাণ: - ৳{discount.toLocaleString()}
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex justify-between text-sm font-black text-slate-900 pt-1 border-t border-slate-100">
@@ -889,12 +937,14 @@ export default function PosPage() {
                   <div className="w-64 space-y-1.5 text-xs">
                     <div className="flex justify-between py-1 border-b border-slate-200">
                       <span className="font-semibold text-slate-700">মোট বিক্রয় মূল্য:</span>
-                      <span className="font-bold">৳{Number(invoiceSuccess.totalAmount + discount).toLocaleString()}</span>
+                      <span className="font-bold">
+                        ৳{Number(invoiceSuccess.totalAmount + Number(invoiceSuccess.sale?.discount || 0)).toLocaleString()}
+                      </span>
                     </div>
-                    {discount > 0 && (
+                    {Number(invoiceSuccess.sale?.discount || 0) > 0 && (
                       <div className="flex justify-between py-1 border-b border-slate-200 text-rose-700">
                         <span>বিশেষ ছাড় (Discount):</span>
-                        <span>- ৳{discount.toLocaleString()}</span>
+                        <span>- ৳{Number(invoiceSuccess.sale?.discount || 0).toLocaleString()}</span>
                       </div>
                     )}
                     <div className="flex justify-between py-1.5 border-b border-slate-300 text-sm font-black text-slate-950">

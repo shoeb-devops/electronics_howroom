@@ -25,7 +25,7 @@ import {
 import * as XLSX from 'xlsx'
 
 export default function CustomersPage() {
-  const { isAdmin } = useAuthPermissions()
+  const { isAdmin, canGiveDiscount } = useAuthPermissions()
   const [customers, setCustomers] = useState<any[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [filterType, setFilterType] = useState<'ALL' | 'DUE' | 'PAID'>('ALL')
@@ -50,6 +50,7 @@ export default function CustomersPage() {
   const [collectModalOpen, setCollectModalOpen] = useState(false)
   const [selectedCustomerForPay, setSelectedCustomerForPay] = useState<any>(null)
   const [payAmount, setPayAmount] = useState<number>(0)
+  const [discountAmount, setDiscountAmount] = useState<number>(0)
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BKASH' | 'BANK'>('CASH')
   const [payNotes, setPayNotes] = useState('')
 
@@ -149,11 +150,13 @@ export default function CustomersPage() {
     }
   }
 
-  // Collect Due
+  // Collect Due & Post-Sale Discount
   const handleCollectDue = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!selectedCustomerForPay || payAmount <= 0) {
-      alert('সঠিক টাকা ইনপুট করুন!')
+    const cleanPay = Math.max(0, Number(payAmount || 0))
+    const cleanDisc = canGiveDiscount ? Math.max(0, Number(discountAmount || 0)) : 0
+    if (!selectedCustomerForPay || cleanPay + cleanDisc <= 0) {
+      alert('আদায়ের টাকা অথবা ডিসকাউন্টের পরিমাণ দিন!')
       return
     }
 
@@ -165,7 +168,8 @@ export default function CustomersPage() {
         body: JSON.stringify({
           action: 'COLLECT_DUE',
           customerId: selectedCustomerForPay.id,
-          amount: payAmount,
+          amount: cleanPay,
+          discountAmount: cleanDisc,
           paymentMethod,
           notes: payNotes,
         }),
@@ -182,14 +186,15 @@ export default function CustomersPage() {
           customerName: selectedCustomerForPay.name,
           customerPhone: selectedCustomerForPay.phone,
           customerAddress: selectedCustomerForPay.address || 'শোরুম এলাকা',
-          amount: payAmount,
+          amount: cleanPay,
+          discountAmount: cleanDisc,
           method:
             paymentMethod === 'CASH'
               ? 'নগদ (Cash)'
               : paymentMethod === 'BKASH'
               ? 'বিকাশ / নগদ (MFS)'
               : 'ব্যাংক চেক/ট্রান্সফার',
-          remainingDue: Math.max(0, selectedCustomerForPay.totalDue - payAmount),
+          remainingDue: Math.max(0, selectedCustomerForPay.totalDue - (cleanPay + cleanDisc)),
         })
         setReceiptModalOpen(true)
       } else {
@@ -499,6 +504,7 @@ export default function CustomersPage() {
                       onClick={() => {
                         setSelectedCustomerForPay(c)
                         setPayAmount(c.totalDue)
+                        setDiscountAmount(0)
                         setPaymentMethod('CASH')
                         setPayNotes(`বকেয়া আদায় - ${c.name}`)
                         setCollectModalOpen(true)
@@ -766,18 +772,64 @@ export default function CustomersPage() {
               <form onSubmit={handleCollectDue} className="space-y-3.5 text-xs">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    জমার পরিমাণ (৳) <span className="text-rose-500">*</span>
+                    নগদ / ব্যাংক জমার পরিমাণ (৳)
                   </label>
                   <input
                     type="number"
-                    min={1}
+                    min={0}
                     max={selectedCustomerForPay.totalDue}
-                    required
                     value={payAmount}
-                    onChange={(e) => setPayAmount(Number(e.target.value))}
+                    onChange={(e) => setPayAmount(Math.max(0, Number(e.target.value)))}
                     className="w-full text-lg font-black p-2.5 rounded-lg border border-emerald-400 bg-emerald-50 text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
+
+                {canGiveDiscount && (
+                  <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-amber-950">
+                        বিশেষ ডিসকাউন্ট / বাকি মওকুফ (৳)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountAmount(
+                            Math.max(0, Number(selectedCustomerForPay.totalDue || 0) - Number(payAmount || 0))
+                          )
+                        }}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400 hover:bg-amber-500 text-slate-950 cursor-pointer"
+                      >
+                        বাকি পুরোটা মওকুফ
+                      </button>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.max(0, Number(selectedCustomerForPay.totalDue || 0) - Number(payAmount || 0))}
+                      value={discountAmount || ''}
+                      onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value)))}
+                      placeholder="যেমন: 3000 (ছাড় না দিলে ফাঁকা রাখুন)"
+                      className="w-full text-sm font-black p-2 rounded-lg border border-amber-300 bg-white text-amber-900 focus:outline-none"
+                    />
+                    <div className="flex justify-between text-[11px] font-bold pt-1 border-t border-amber-200/60">
+                      <span className="text-slate-700">মোট সমন্বয় (জমা + ডিসকাউন্ট):</span>
+                      <span className="text-indigo-700">
+                        ৳{(Number(payAmount || 0) + Number(discountAmount || 0)).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[11px] font-bold">
+                      <span className="text-slate-600">সমন্বয়ের পর নতুন বকেয়া:</span>
+                      <span className="text-rose-600">
+                        ৳
+                        {Math.max(
+                          0,
+                          Number(selectedCustomerForPay.totalDue || 0) -
+                            (Number(payAmount || 0) + Number(discountAmount || 0))
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">পেমেন্ট মেথড</label>
@@ -1085,6 +1137,11 @@ export default function CustomersPage() {
                     <p className="text-base font-black text-emerald-900">
                       ৳{lastReceiptData.amount.toLocaleString()}
                     </p>
+                    {Number(lastReceiptData.discountAmount || 0) > 0 && (
+                      <p className="text-[11px] font-bold text-amber-700">
+                        বিশেষ ডিসকাউন্ট / মওকুফ: ৳{Number(lastReceiptData.discountAmount).toLocaleString()}
+                      </p>
+                    )}
                   </div>
                   <span className="text-[10px] font-bold text-emerald-700 bg-white px-2 py-1 rounded border border-emerald-300">
                     {lastReceiptData.method}

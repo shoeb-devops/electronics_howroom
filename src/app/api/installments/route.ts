@@ -43,17 +43,37 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthorized({ module: 'installments', requireCreate: true })
+    const body = await req.json()
+    const discountAmount = Math.max(0, Number(body.discountAmount || 0))
+
+    const auth = await requireAuthorized({
+      module: 'installments',
+      requireCreate: true,
+      requireDiscount: discountAmount > 0,
+    })
     if (!auth.ok) return auth.response
 
-    const body = await req.json()
-    const cashAcc = await prisma.cashAccount.findFirst({ where: { type: 'CASH' } })
+    const method = String(body.paymentMethod || 'CASH').toUpperCase()
+    const cashAcc = await prisma.cashAccount.findFirst({
+      where: {
+        isActive: true,
+        type:
+          method === 'BANK'
+            ? 'BANK'
+            : method === 'BKASH'
+            ? 'BKASH'
+            : method === 'NAGAD'
+            ? 'NAGAD'
+            : 'CASH',
+      },
+    }) || (await prisma.cashAccount.findFirst({ where: { type: 'CASH' } }))
 
     const result = await collectInstallmentPayment({
       planId: body.planId,
       installmentId: body.installmentId,
-      amount: body.amount,
-      paymentMethod: body.paymentMethod || 'CASH',
+      amount: Number(body.amount || 0),
+      discountAmount,
+      paymentMethod: method,
       accountId: body.accountId || cashAcc?.id,
       userId: auth.user.id,
       notes: body.notes,

@@ -66,6 +66,7 @@ export async function requireAuthorized(options?: {
   requireCreate?: boolean
   requireEdit?: boolean
   requireAdmin?: boolean
+  requireDiscount?: boolean
 }): Promise<AuthCheckResult> {
   const session = await getSession()
   if (!session) {
@@ -144,6 +145,16 @@ export async function requireAuthorized(options?: {
       ok: false,
       response: NextResponse.json(
         { error: 'আপনার অ্যাকাউন্টটি শুধুমাত্র দেখার জন্য (View Only) নির্ধারিত — নতুন এন্ট্রি অনুমোদিত নয়' },
+        { status: 403 }
+      ),
+    }
+  }
+
+  if (options?.requireDiscount && !admin && !permissions.canGiveDiscount) {
+    return {
+      ok: false,
+      response: NextResponse.json(
+        { error: 'ডিসকাউন্ট বা বকেয়া মওকুফ দেওয়ার অনুমতি আপনার অ্যাকাউন্টে নেই (Manager/Admin Only)' },
         { status: 403 }
       ),
     }

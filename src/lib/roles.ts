@@ -25,6 +25,7 @@ export interface UserPermissionsInput {
   modules: ModuleKey[]
   canCreate: boolean
   canExport: boolean
+  canGiveDiscount: boolean
 }
 
 export interface EffectivePermissions extends UserPermissionsInput {
@@ -147,6 +148,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       modules: ALL_MODULE_KEYS,
       canCreate: true,
       canExport: true,
+      canGiveDiscount: true,
     },
   },
   OWNER: {
@@ -160,13 +162,14 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       modules: ALL_MODULE_KEYS,
       canCreate: true,
       canExport: true,
+      canGiveDiscount: true,
     },
   },
   MANAGER: {
     key: 'MANAGER',
     label: 'Showroom Manager',
     labelBn: 'শোরুম ম্যানেজার',
-    description: 'দৈনন্দিন বিক্রি, স্টক, কিস্তি, ক্রয়, খরচ, রিটার্ন অনুরোধ ও রিপোর্ট পরিচালনা (এডিট/সেটিংস লকড)।',
+    description: 'দৈনন্দিন বিক্রি, স্টক, কিস্তি, ক্রয়, খরচ, ডিসকাউন্ট/মওকুফ ও রিপোর্ট পরিচালনা (এডিট/সেটিংস লকড)।',
     isAdmin: false,
     badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
     defaultPermissions: {
@@ -184,6 +187,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       ],
       canCreate: true,
       canExport: true,
+      canGiveDiscount: true,
     },
   },
   ACCOUNTANT: {
@@ -206,6 +210,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       ],
       canCreate: true,
       canExport: true,
+      canGiveDiscount: false,
     },
   },
   STORE_MANAGER: {
@@ -219,6 +224,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       modules: ['dashboard', 'inventory', 'purchases', 'warranty', 'returns'],
       canCreate: true,
       canExport: false,
+      canGiveDiscount: false,
     },
   },
   SALES_EXECUTIVE: {
@@ -232,6 +238,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       modules: ['dashboard', 'pos', 'inventory', 'installments', 'customers', 'warranty', 'returns'],
       canCreate: true,
       canExport: false,
+      canGiveDiscount: false,
     },
   },
   CASHIER: {
@@ -245,6 +252,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       modules: ['dashboard', 'pos', 'installments', 'customers', 'expenses', 'returns'],
       canCreate: true,
       canExport: false,
+      canGiveDiscount: false,
     },
   },
   TECHNICIAN: {
@@ -258,6 +266,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
       modules: ['dashboard', 'warranty'],
       canCreate: true,
       canExport: false,
+      canGiveDiscount: false,
     },
   },
 }
@@ -298,6 +307,7 @@ export function getDefaultPermissionsForRole(role: string): UserPermissionsInput
     modules: [...def.defaultPermissions.modules],
     canCreate: def.defaultPermissions.canCreate,
     canExport: def.defaultPermissions.canExport,
+    canGiveDiscount: def.defaultPermissions.canGiveDiscount,
   }
 }
 
@@ -328,6 +338,7 @@ export function resolveEffectivePermissions(
       modules: [...ALL_MODULE_KEYS],
       canCreate: true,
       canExport: true,
+      canGiveDiscount: true,
       canEdit: true,
       isAdmin: true,
       isCustom: false,
@@ -370,6 +381,10 @@ export function resolveEffectivePermissions(
       : preset.modules,
     canCreate: typeof parsed.canCreate === 'boolean' ? parsed.canCreate : preset.canCreate,
     canExport: typeof parsed.canExport === 'boolean' ? parsed.canExport : preset.canExport,
+    canGiveDiscount:
+      typeof parsed.canGiveDiscount === 'boolean'
+        ? parsed.canGiveDiscount
+        : preset.canGiveDiscount,
     canEdit: false,
     isAdmin: false,
     isCustom: true,
@@ -380,10 +395,15 @@ export function serializePermissions(role: string, input: Partial<UserPermission
   if (isAdminRole(role)) {
     return null
   }
+  const preset = getDefaultPermissionsForRole(role)
   const clean: UserPermissionsInput = {
     modules: sanitizeModulesForRole(role, input.modules),
-    canCreate: typeof input.canCreate === 'boolean' ? input.canCreate : true,
-    canExport: typeof input.canExport === 'boolean' ? input.canExport : false,
+    canCreate: typeof input.canCreate === 'boolean' ? input.canCreate : preset.canCreate,
+    canExport: typeof input.canExport === 'boolean' ? input.canExport : preset.canExport,
+    canGiveDiscount:
+      typeof input.canGiveDiscount === 'boolean'
+        ? input.canGiveDiscount
+        : preset.canGiveDiscount,
   }
   return JSON.stringify(clean)
 }

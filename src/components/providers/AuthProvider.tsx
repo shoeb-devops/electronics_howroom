@@ -25,6 +25,7 @@ interface AuthContextValue {
   canCreate: boolean
   canEdit: boolean
   canExport: boolean
+  canGiveDiscount: boolean
   modules: ModuleKey[]
   refreshAuth: () => Promise<void>
 }
@@ -36,6 +37,7 @@ const AuthContext = createContext<AuthContextValue>({
   canCreate: false,
   canEdit: false,
   canExport: false,
+  canGiveDiscount: false,
   modules: [],
   refreshAuth: async () => {},
 })
@@ -83,6 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const canCreate = isAdmin || Boolean(user?.permissions?.canCreate)
   const canEdit = isAdmin
   const canExport = isAdmin || Boolean(user?.permissions?.canExport)
+  const canGiveDiscount = isAdmin || Boolean(user?.permissions?.canGiveDiscount)
 
   return (
     <AuthContext.Provider
@@ -93,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         canCreate,
         canEdit,
         canExport,
+        canGiveDiscount,
         modules,
         refreshAuth: fetchAuth,
       }}

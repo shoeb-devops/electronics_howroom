@@ -40,10 +40,15 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const auth = await requireAuthorized({ module: 'pos', requireCreate: true })
-    if (!auth.ok) return auth.response
-
     const body = await req.json()
+    const discountAmount = Math.max(0, Number(body.discount || 0))
+
+    const auth = await requireAuthorized({
+      module: 'pos',
+      requireCreate: true,
+      requireDiscount: discountAmount > 0,
+    })
+    if (!auth.ok) return auth.response
 
     // Fallback branch and cash account if not provided
     const branch = await prisma.branch.findFirst({ where: { isMain: true } })
@@ -55,7 +60,7 @@ export async function POST(req: NextRequest) {
       userId: auth.user.id,
       saleType: body.saleType,
       items: body.items,
-      discount: body.discount || 0,
+      discount: discountAmount,
       paidAmount: body.paidAmount || 0,
       paymentMethod: body.paymentMethod || 'CASH',
       accountId: body.accountId || cashAcc?.id,

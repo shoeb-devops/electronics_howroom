@@ -380,7 +380,18 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'ADD_USER') {
-      const { username, fullName, phone, email, role, password, modules, canCreate, canExport } = body
+      const {
+        username,
+        fullName,
+        phone,
+        email,
+        role,
+        password,
+        modules,
+        canCreate,
+        canExport,
+        canGiveDiscount,
+      } = body
       if (!username || !fullName || !password) {
         return NextResponse.json({ error: 'ইউজারনেম, পূর্ণ নাম ও পাসওয়ার্ড দিন' }, { status: 400 })
       }
@@ -410,9 +421,12 @@ export async function POST(req: NextRequest) {
 
       const hasCustomPerms =
         !isAdminRole(targetRole) &&
-        (Array.isArray(modules) || typeof canCreate === 'boolean' || typeof canExport === 'boolean')
+        (Array.isArray(modules) ||
+          typeof canCreate === 'boolean' ||
+          typeof canExport === 'boolean' ||
+          typeof canGiveDiscount === 'boolean')
       const serializedPermissions = hasCustomPerms
-        ? serializePermissions(targetRole, { modules, canCreate, canExport })
+        ? serializePermissions(targetRole, { modules, canCreate, canExport, canGiveDiscount })
         : null
 
       const user = await prisma.user.create({
@@ -478,6 +492,7 @@ export async function POST(req: NextRequest) {
         modules,
         canCreate,
         canExport,
+        canGiveDiscount,
         resetToDefault,
       } = body
 
@@ -562,13 +577,18 @@ export async function POST(req: NextRequest) {
       } else if (
         Array.isArray(modules) ||
         typeof canCreate === 'boolean' ||
-        typeof canExport === 'boolean'
+        typeof canExport === 'boolean' ||
+        typeof canGiveDiscount === 'boolean'
       ) {
         const existingPerms = resolveEffectivePermissions(target.role, target.permissions)
         updateData.permissions = serializePermissions(nextRole, {
           modules: Array.isArray(modules) ? modules : existingPerms.modules,
           canCreate: typeof canCreate === 'boolean' ? canCreate : existingPerms.canCreate,
           canExport: typeof canExport === 'boolean' ? canExport : existingPerms.canExport,
+          canGiveDiscount:
+            typeof canGiveDiscount === 'boolean'
+              ? canGiveDiscount
+              : existingPerms.canGiveDiscount,
         })
       }
 

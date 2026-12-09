@@ -87,6 +87,7 @@ export default function SettingsPage() {
     modules: ModuleKey[]
     canCreate: boolean
     canExport: boolean
+    canGiveDiscount: boolean
   }>({
     fullName: '',
     username: '',
@@ -98,6 +99,7 @@ export default function SettingsPage() {
     modules: getDefaultPermissionsForRole('SALES_EXECUTIVE').modules,
     canCreate: true,
     canExport: false,
+    canGiveDiscount: false,
   })
 
   const loadSettings = () => {
@@ -214,6 +216,7 @@ export default function SettingsPage() {
       modules: preset.modules,
       canCreate: preset.canCreate,
       canExport: preset.canExport,
+      canGiveDiscount: preset.canGiveDiscount,
     })
     setUserModalOpen(true)
   }
@@ -232,6 +235,7 @@ export default function SettingsPage() {
       modules: [...(effective.modules || ['dashboard'])],
       canCreate: Boolean(effective.canCreate),
       canExport: Boolean(effective.canExport),
+      canGiveDiscount: Boolean(effective.canGiveDiscount),
     })
     setUserModalOpen(true)
   }
@@ -244,6 +248,7 @@ export default function SettingsPage() {
       modules: preset.modules,
       canCreate: preset.canCreate,
       canExport: preset.canExport,
+      canGiveDiscount: preset.canGiveDiscount,
     }))
   }
 
@@ -279,6 +284,7 @@ export default function SettingsPage() {
             modules: userForm.modules,
             canCreate: userForm.canCreate,
             canExport: userForm.canExport,
+            canGiveDiscount: userForm.canGiveDiscount,
           }
         : {
             action: 'ADD_USER',
@@ -291,6 +297,7 @@ export default function SettingsPage() {
             modules: userForm.modules,
             canCreate: userForm.canCreate,
             canExport: userForm.canExport,
+            canGiveDiscount: userForm.canGiveDiscount,
           }
 
       const res = await fetch('/api/settings', {
@@ -1420,6 +1427,25 @@ export default function SettingsPage() {
                             <p className="font-bold text-slate-900">রিপোর্ট Excel / PDF এক্সপোর্ট</p>
                             <p className="text-[10px] text-slate-500">
                               ডেটা ডাউনলোড ও প্রিন্ট কপি সংরক্ষণ
+                            </p>
+                          </div>
+                        </label>
+
+                        <label className="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-amber-200 cursor-pointer sm:col-span-2">
+                          <input
+                            type="checkbox"
+                            checked={userForm.canGiveDiscount}
+                            onChange={(e) =>
+                              setUserForm({ ...userForm, canGiveDiscount: e.target.checked })
+                            }
+                            className="w-4 h-4 accent-amber-500"
+                          />
+                          <div>
+                            <p className="font-bold text-slate-900">
+                              বিক্রয় ও কিস্তি/বকেয়ায় ডিসকাউন্ট বা মওকুফ (Anytime Discount &amp; Waiver)
+                            </p>
+                            <p className="text-[10px] text-slate-500">
+                              বিক্রির আগে/সময়, বকেয়া আদায়ে এবং কিস্তি পেমেন্টে বিশেষ ছাড় দিতে পারবে
                             </p>
                           </div>
                         </label>

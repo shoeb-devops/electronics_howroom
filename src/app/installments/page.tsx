@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import DashboardShell from '@/components/layout/DashboardShell'
+import DashboardShell, { useAuthPermissions } from '@/components/layout/DashboardShell'
 import {
   CalendarCheck,
   Search,
@@ -23,6 +23,7 @@ import {
 import * as XLSX from 'xlsx'
 
 export default function InstallmentsPage() {
+  const { canGiveDiscount } = useAuthPermissions()
   const [plans, setPlans] = useState<any[]>([])
   const [overdueList, setOverdueList] = useState<any[]>([])
   const [view, setView] = useState<'ALL' | 'OVERDUE' | 'UPCOMING'>('ALL')
@@ -33,6 +34,7 @@ export default function InstallmentsPage() {
   const [selectedPlan, setSelectedPlan] = useState<any>(null)
   const [payModalOpen, setPayModalOpen] = useState(false)
   const [payAmount, setPayAmount] = useState<number>(0)
+  const [discountAmount, setDiscountAmount] = useState<number>(0)
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'BKASH' | 'BANK'>('CASH')
   const [payNotes, setPayNotes] = useState('')
   const [collecting, setCollecting] = useState(false)
@@ -86,14 +88,17 @@ export default function InstallmentsPage() {
     setSelectedPlan(plan)
     const firstPending = plan.installments?.find((i: any) => i.status !== 'PAID')
     setPayAmount(Number(firstPending?.outstandingAmount || plan.installmentAmount))
+    setDiscountAmount(0)
     setPaymentMethod('CASH')
     setPayNotes(`কিস্তি #${firstPending?.installmentNo || 1} বাবদ জমা`)
     setPayModalOpen(true)
   }
 
   const handleCollect = async () => {
-    if (payAmount <= 0) {
-      alert('সঠিক টাকা ইনপুট করুন!')
+    const cleanPay = Math.max(0, Number(payAmount || 0))
+    const cleanDisc = canGiveDiscount ? Math.max(0, Number(discountAmount || 0)) : 0
+    if (cleanPay + cleanDisc <= 0) {
+      alert('আদায়কৃত টাকা অথবা ডিসকাউন্টের পরিমাণ দিন!')
       return
     }
 
@@ -104,7 +109,8 @@ export default function InstallmentsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           planId: selectedPlan.id,
-          amount: payAmount,
+          amount: cleanPay,
+          discountAmount: cleanDisc,
           paymentMethod,
           notes: payNotes,
         }),
@@ -125,11 +131,13 @@ export default function InstallmentsPage() {
           planRef: selectedPlan.reference,
           invoiceNo: selectedPlan.sale?.invoiceNumber || 'INV-2026',
           productName: selectedPlan.sale?.items?.[0]?.product?.name || 'ইলেকট্রনিক্স পণ্য',
-          amount: payAmount,
+          amount: cleanPay,
+          discountAmount: cleanDisc,
           method: paymentMethod === 'CASH' ? 'নগদ (Cash)' : paymentMethod === 'BKASH' ? 'বিকাশ / নগদ (MFS)' : 'ব্যাংক চেক/ট্রান্সফার',
           remainingPlanDue: Math.max(
             0,
-            selectedPlan.installments.reduce((sum: number, i: any) => sum + Number(i.outstandingAmount), 0) - payAmount
+            selectedPlan.installments.reduce((sum: number, i: any) => sum + Number(i.outstandingAmount), 0) -
+              (cleanPay + cleanDisc)
           ),
         })
         setReceiptModalOpen(true)
@@ -644,17 +652,53 @@ export default function InstallmentsPage() {
               <div className="space-y-3 text-xs">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    আদায়কৃত টাকার পরিমাণ (৳) <span className="text-rose-500">*</span>
+                    নগদ / ব্যাংক আদায়কৃত টাকা (৳)
                   </label>
                   <input
                     type="number"
-                    min={1}
-                    required
+                    min={0}
                     value={payAmount}
-                    onChange={(e) => setPayAmount(Number(e.target.value))}
+                    onChange={(e) => setPayAmount(Math.max(0, Number(e.target.value)))}
                     className="w-full text-lg font-black p-2.5 rounded-lg border border-emerald-400 bg-emerald-50 text-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
+
+                {canGiveDiscount && (
+                  <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-amber-950">
+                        বিশেষ কিস্তি ডিসকাউন্ট / মওকুফ (৳)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const totalPlanRem = selectedPlan.installments.reduce(
+                            (sum: number, i: any) => sum + Number(i.outstandingAmount),
+                            0
+                          )
+                          setDiscountAmount(Math.max(0, totalPlanRem - Number(payAmount || 0)))
+                        }}
+                        className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-400 hover:bg-amber-500 text-slate-950 cursor-pointer"
+                      >
+                        অবশিষ্ট বাকি ছাড় দিন
+                      </button>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      value={discountAmount || ''}
+                      onChange={(e) => setDiscountAmount(Math.max(0, Number(e.target.value)))}
+                      placeholder="0 (কোনো ছাড় না থাকলে ফাঁকা রাখুন)"
+                      className="w-full text-sm font-black p-2 rounded-lg border border-amber-300 bg-white text-amber-900 focus:outline-none"
+                    />
+                    <p className="text-[11px] font-bold text-slate-700 flex justify-between">
+                      <span>মোট কিস্তি সমন্বয় (আদায় + ছাড়):</span>
+                      <span className="text-indigo-700">
+                        ৳{(Number(payAmount || 0) + Number(discountAmount || 0)).toLocaleString()}
+                      </span>
+                    </p>
+                  </div>
+                )}
 
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">পেমেন্ট মেথড</label>
@@ -897,6 +941,11 @@ export default function InstallmentsPage() {
                   <div>
                     <span className="text-[10px] text-emerald-800 font-bold">আদায়কৃত টাকা:</span>
                     <p className="text-base font-black text-emerald-900">৳{lastReceiptData.amount.toLocaleString()}</p>
+                    {Number(lastReceiptData.discountAmount || 0) > 0 && (
+                      <p className="text-[11px] font-bold text-amber-700">
+                        বিশেষ ছাড় / মওকুফ: ৳{Number(lastReceiptData.discountAmount).toLocaleString()}
+                      </p>
+                    )}
                   </div>
                   <span className="text-[10px] font-bold text-emerald-700 bg-white px-2 py-1 rounded border border-emerald-300">
                     {lastReceiptData.method}

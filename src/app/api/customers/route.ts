@@ -150,20 +150,40 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'Customer ID is required' }, { status: 400 })
     }
 
-    // Action 1: Collect Due Payment from Customer
-    if (action === 'COLLECT_DUE') {
-      const auth = await requireAuthorized({ module: 'customers', requireCreate: true })
+    // Action 1: Collect Due Payment and/or Post-Sale Discount/Waiver from Customer
+    if (action === 'COLLECT_DUE' || action === 'APPLY_DISCOUNT') {
+      const payAmount = Math.max(0, Number(body.amount || 0))
+      const discountAmount = Math.max(0, Number(body.discountAmount || 0))
+
+      const auth = await requireAuthorized({
+        module: 'customers',
+        requireCreate: true,
+        requireDiscount: discountAmount > 0,
+      })
       if (!auth.ok) return auth.response
 
-      const payAmount = Number(body.amount || 0)
-      if (payAmount <= 0) {
-        return NextResponse.json({ error: 'সঠিক টাকার পরিমাণ দিন' }, { status: 400 })
+      if (payAmount + discountAmount <= 0) {
+        return NextResponse.json(
+          { error: 'টাকা আদায় অথবা ডিসকাউন্টের পরিমাণ ০-এর বেশি হতে হবে' },
+          { status: 400 }
+        )
       }
 
       const user = auth.user
+      const methodUpper = String(body.paymentMethod || 'CASH').toUpperCase()
       const cashAcc = await prisma.cashAccount.findFirst({
-        where: body.paymentMethod === 'BANK' ? { type: 'BANK' } : { type: 'CASH' },
-      })
+        where: {
+          isActive: true,
+          type:
+            methodUpper === 'BANK'
+              ? 'BANK'
+              : methodUpper === 'BKASH'
+              ? 'BKASH'
+              : methodUpper === 'NAGAD'
+              ? 'NAGAD'
+              : 'CASH',
+        },
+      }) || (await prisma.cashAccount.findFirst({ where: { type: 'CASH' } }))
 
       const result = await prisma.$transaction(async (tx) => {
         const customer = await tx.customer.findUnique({
@@ -171,6 +191,11 @@ export async function PATCH(req: NextRequest) {
           include: {
             sales: {
               where: { dueAmount: { gt: 0 } },
+              include: {
+                installmentPlan: {
+                  include: { installments: { orderBy: { installmentNo: 'asc' } } },
+                },
+              },
               orderBy: { saleDate: 'asc' },
             },
           },
@@ -178,95 +203,199 @@ export async function PATCH(req: NextRequest) {
 
         if (!customer) throw new Error('Customer not found')
 
-        let remaining = payAmount
+        const totalCustomerDue = customer.sales.reduce((sum, s) => sum + Number(s.dueAmount), 0)
+        if (payAmount + discountAmount > totalCustomerDue) {
+          throw new Error(
+            `মোট বকেয়া ৳${totalCustomerDue.toLocaleString()}-এর চেয়ে বেশি আদায়/ডিসকাউন্ট দেওয়া যাবে না`
+          )
+        }
+
+        let remCash = payAmount
+        let remDiscount = discountAmount
         const updatedSales = []
+        let totalNonInstReduced = 0
+        let totalInstReduced = 0
 
         for (const s of customer.sales) {
-          if (remaining <= 0) break
+          if (remCash <= 0 && remDiscount <= 0) break
           const currentDue = Number(s.dueAmount)
-          const currentPaid = Number(s.paidAmount)
-          const allocated = Math.min(currentDue, remaining)
+          const cashAlloc = Math.min(currentDue, remCash)
+          const discAlloc = Math.min(currentDue - cashAlloc, remDiscount)
+          const totalAlloc = cashAlloc + discAlloc
+          if (totalAlloc <= 0) continue
 
-          const newDue = currentDue - allocated
-          const newPaid = currentPaid + allocated
+          const newDue = Math.max(0, currentDue - totalAlloc)
+          const newPaid = Number(s.paidAmount) + cashAlloc
+          const newDiscount = Number(s.discount || 0) + discAlloc
+          const newTotal = Math.max(0, Number(s.totalAmount || 0) - discAlloc)
 
           const updated = await tx.sale.update({
             where: { id: s.id },
             data: {
               dueAmount: newDue,
               paidAmount: newPaid,
+              discount: newDiscount,
+              totalAmount: newTotal,
+              grossProfit: newTotal - Number(s.costOfGoods || 0),
+              status: newDue === 0 ? 'COMPLETED' : 'PARTIAL',
             },
           })
           updatedSales.push(updated)
-          remaining -= allocated
+
+          if (s.saleType === 'INSTALLMENT') {
+            totalInstReduced += totalAlloc
+            if (s.installmentPlan) {
+              let remPlanCut = totalAlloc
+              for (const inst of s.installmentPlan.installments) {
+                if (remPlanCut <= 0) break
+                const curOut = Number(inst.outstandingAmount)
+                if (curOut <= 0) continue
+                const instCash = Math.min(curOut, cashAlloc)
+                const instCut = Math.min(curOut, remPlanCut)
+                const nextOut = curOut - instCut
+                await tx.installment.update({
+                  where: { id: inst.id },
+                  data: {
+                    paidAmount: Number(inst.paidAmount) + Math.min(instCut, instCash),
+                    outstandingAmount: nextOut,
+                    status: nextOut === 0 ? 'PAID' : 'PARTIAL',
+                    paidDate: nextOut === 0 ? new Date() : inst.paidDate,
+                  },
+                })
+                remPlanCut -= instCut
+              }
+              if (newDue === 0) {
+                await tx.installmentPlan.update({
+                  where: { id: s.installmentPlan.id },
+                  data: { status: 'COMPLETED' },
+                })
+              }
+            }
+          } else {
+            totalNonInstReduced += totalAlloc
+          }
+
+          remCash -= cashAlloc
+          remDiscount -= discAlloc
         }
 
         const payRef = await generateReference('PAY-DUE', tx)
+        let payment: any = { reference: payRef, amount: payAmount }
 
-        // Create Payment record
-        const payment = await tx.payment.create({
-          data: {
-            reference: payRef,
-            customerId: customer.id,
-            amount: payAmount,
-            paymentMethod: body.paymentMethod || 'CASH',
-            accountId: cashAcc?.id,
-            receivedBy: user?.id,
-            notes: body.notes || `বকেয়া আদায় - ${customer.name}`,
-            status: 'COMPLETED',
-          },
-        })
-
-        // Update Cash Account
-        if (cashAcc) {
-          await tx.cashAccount.update({
-            where: { id: cashAcc.id },
-            data: { balance: { increment: payAmount } },
+        if (payAmount > 0) {
+          payment = await tx.payment.create({
+            data: {
+              reference: payRef,
+              customerId: customer.id,
+              amount: payAmount,
+              paymentMethod: methodUpper,
+              accountId: cashAcc?.id,
+              receivedBy: user.id,
+              notes:
+                body.notes ||
+                (discountAmount > 0
+                  ? `বকেয়া আদায় ৳${payAmount} + বিশেষ ছাড় ৳${discountAmount} - ${customer.name}`
+                  : `বকেয়া আদায় - ${customer.name}`),
+              status: 'COMPLETED',
+            },
           })
 
-          await tx.cashTransaction.create({
-            data: {
-              accountId: cashAcc.id,
-              type: 'DEPOSIT',
-              amount: payAmount,
-              balanceAfter: 0,
-              reference: payRef,
-              sourceType: 'CUSTOMER_PAYMENT',
-              sourceId: payment.id,
-              description: `বকেয়া আদায় - ${customer.name}`,
-            },
+          if (cashAcc) {
+            await tx.cashAccount.update({
+              where: { id: cashAcc.id },
+              data: { balance: { increment: payAmount } },
+            })
+
+            await tx.cashTransaction.create({
+              data: {
+                accountId: cashAcc.id,
+                type: 'DEPOSIT',
+                amount: payAmount,
+                balanceAfter: 0,
+                reference: payRef,
+                sourceType: 'CUSTOMER_PAYMENT',
+                sourceId: payment.id,
+                description: `বকেয়া আদায় - ${customer.name}`,
+              },
+            })
+          }
+        }
+
+        const payAccCode =
+          methodUpper === 'BANK'
+            ? '1020'
+            : methodUpper === 'BKASH'
+            ? '1030'
+            : methodUpper === 'NAGAD'
+            ? '1031'
+            : '1010'
+
+        const journalItems: any[] = []
+        if (payAmount > 0) {
+          journalItems.push({
+            accountCode: payAccCode,
+            debit: payAmount,
+            credit: 0,
+            description: `Cash received from ${customer.name}`,
+          })
+        }
+        if (discountAmount > 0) {
+          journalItems.push({
+            accountCode: '5060', // Sales Discounts Allowed
+            debit: discountAmount,
+            credit: 0,
+            description: `Post-sale discount/waiver allowed to ${customer.name}`,
+          })
+        }
+        if (totalNonInstReduced > 0) {
+          journalItems.push({
+            accountCode: '1100',
+            debit: 0,
+            credit: totalNonInstReduced,
+            description: `Reduction of accounts receivable for ${customer.name}`,
+          })
+        }
+        if (totalInstReduced > 0) {
+          journalItems.push({
+            accountCode: '1110',
+            debit: 0,
+            credit: totalInstReduced,
+            description: `Reduction of installment receivable for ${customer.name}`,
           })
         }
 
-        // DOUBLE-ENTRY BALANCED JOURNAL
-        // Debit: Cash in Hand (1010) or Bank (1020)
-        // Credit: Accounts Receivable (1100)
         await createBalancedJournalEntry(
           {
-            description: `Customer Due Collection from ${customer.name}`,
+            description:
+              discountAmount > 0
+                ? `Customer Due Collection & Discount for ${customer.name}`
+                : `Customer Due Collection from ${customer.name}`,
             type: 'RECEIPT',
             sourceType: 'CUSTOMER_PAYMENT',
-            sourceId: payment.id,
-            userId: user?.id || 'SYSTEM',
-            items: [
-              {
-                accountCode: body.paymentMethod === 'BANK' ? '1020' : '1010',
-                debit: payAmount,
-                credit: 0,
-                description: `Cash received from ${customer.name}`,
-              },
-              {
-                accountCode: '1100', // Accounts Receivable
-                debit: 0,
-                credit: payAmount,
-                description: `Reduction of accounts receivable for ${customer.name}`,
-              },
-            ],
+            sourceId: payment.id || customer.id,
+            userId: user.id,
+            items: journalItems,
           },
           tx
         )
 
-        return { payment, updatedSalesCount: updatedSales.length }
+        if (discountAmount > 0) {
+          await tx.auditLog.create({
+            data: {
+              userId: user.id,
+              action: 'DISCOUNT',
+              entity: 'CustomerDue',
+              entityId: customer.id,
+              newValues: JSON.stringify({
+                cashPaid: payAmount,
+                discountAmount,
+                notes: body.notes,
+              }),
+            },
+          })
+        }
+
+        return { payment, discountAmount, updatedSalesCount: updatedSales.length }
       })
 
       return NextResponse.json({ success: true, data: result })
