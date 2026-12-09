@@ -114,10 +114,23 @@ export async function POST(req: NextRequest) {
     if (!auth.ok) return auth.response
 
     const body = await req.json()
+    const cleanPhone = String(body.phone || '').trim()
+    if (!body.name || !cleanPhone) {
+      return NextResponse.json({ error: 'গ্রাহকের নাম ও মোবাইল নম্বর দিন' }, { status: 400 })
+    }
+
+    const existing = await prisma.customer.findUnique({ where: { phone: cleanPhone } })
+    if (existing) {
+      return NextResponse.json(
+        { error: `এই মোবাইল নম্বর (${cleanPhone}) দিয়ে ইতিমধ্যেই গ্রাহক (${existing.name}) নিবন্ধিত আছেন` },
+        { status: 400 }
+      )
+    }
+
     const customer = await prisma.customer.create({
       data: {
-        name: body.name,
-        phone: body.phone,
+        name: String(body.name).trim(),
+        phone: cleanPhone,
         nid: body.nid || undefined,
         address: body.address || undefined,
         area: body.area || undefined,
@@ -135,7 +148,22 @@ export async function POST(req: NextRequest) {
       },
       include: { guarantors: true },
     })
-    return NextResponse.json({ success: true, data: customer }, { status: 201 })
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          ...customer,
+          totalDue: 0,
+          totalSpent: 0,
+          activeInstallments: 0,
+          guarantor: customer.guarantors?.[0] || null,
+          sales: [],
+          payments: [],
+        },
+      },
+      { status: 201 }
+    )
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 })
   }

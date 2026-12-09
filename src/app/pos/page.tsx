@@ -182,8 +182,12 @@ export default function PosPage() {
       const result = await res.json()
       if (result.success) {
         alert('নতুন কাস্টমার সফলভাবে যুক্ত হয়েছে!')
-        setCustomers((prev) => [result.data, ...prev])
-        setSelectedCustomer(result.data.id)
+        const safeCustomer = {
+          ...result.data,
+          totalDue: Number(result.data.totalDue || 0),
+        }
+        setCustomers((prev) => [safeCustomer, ...prev])
+        setSelectedCustomer(safeCustomer.id)
         setCustomerModalOpen(false)
         setNewCustName('')
         setNewCustPhone('')
@@ -445,7 +449,7 @@ export default function PosPage() {
                   <option value="">সাধারণ নগদ ক্রেতা (Cash Customer)</option>
                   {customers.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} ({c.phone}) - বর্তমান বাকি: ৳{c.totalDue.toLocaleString()}
+                      {c.name} ({c.phone}) - বর্তমান বাকি: ৳{Number(c.totalDue || 0).toLocaleString()}
                     </option>
                   ))}
                 </select>
