@@ -48,6 +48,10 @@ export default function SettingsPage() {
     vatRate: '0',
     installmentServiceCharge: '0',
     invoiceFooter: '',
+    returnPolicyEnabled: 'true',
+    returnWindowDays: '7',
+    returnRestockingFeePercent: '0',
+    returnConditionText: '',
     smsGateway: 'BulkSMSBD',
     smsSenderId: 'SULTAN-ERP',
   })
@@ -504,6 +508,78 @@ export default function SettingsPage() {
                       onChange={(e) => setSettings({ ...settings, invoiceFooter: e.target.value })}
                       className="w-full font-medium p-2.5 rounded-lg border border-slate-300 focus:outline-none"
                     />
+                  </div>
+
+                  {/* Return Policy Settings inside General Configuration */}
+                  <div className="md:col-span-2 pt-3 border-t border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-sm font-black text-slate-900">
+                        রিটার্ন ও এক্সচেঞ্জ পলিসি (Return Policy Settings)
+                      </h3>
+                      <label className="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={settings.returnPolicyEnabled === 'true'}
+                          onChange={(e) =>
+                            setSettings({
+                              ...settings,
+                              returnPolicyEnabled: e.target.checked ? 'true' : 'false',
+                            })
+                          }
+                          className="w-4 h-4 accent-indigo-600"
+                        />
+                        <span>রিটার্ন পলিসি চালু</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">
+                          রিটার্ন সময়সীমা (দিন)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={365}
+                          value={settings.returnWindowDays}
+                          onChange={(e) =>
+                            setSettings({ ...settings, returnWindowDays: e.target.value })
+                          }
+                          className="w-full font-bold p-2.5 rounded-lg border border-slate-300 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block font-bold text-slate-700 mb-1">
+                          রিস্টকিং / সার্ভিস চার্জ (%)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={50}
+                          step="0.5"
+                          value={settings.returnRestockingFeePercent}
+                          onChange={(e) =>
+                            setSettings({ ...settings, returnRestockingFeePercent: e.target.value })
+                          }
+                          className="w-full font-bold p-2.5 rounded-lg border border-slate-300 focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block font-bold text-slate-700 mb-1">
+                          রিটার্ন শর্তাবলি (ক্যাশ মেমো ও রিটার্ন পেজে প্রদর্শিত হবে)
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={settings.returnConditionText}
+                          onChange={(e) =>
+                            setSettings({ ...settings, returnConditionText: e.target.value })
+                          }
+                          className="w-full font-medium p-2.5 rounded-lg border border-slate-300 focus:outline-none"
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
 

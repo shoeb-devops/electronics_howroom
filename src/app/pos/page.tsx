@@ -48,6 +48,7 @@ export default function PosPage() {
   const [invoiceSuccess, setInvoiceSuccess] = useState<any>(null)
   const [memoModalOpen, setMemoModalOpen] = useState(false)
   const [completedItemsSnapshot, setCompletedItemsSnapshot] = useState<any[]>([])
+  const [returnPolicy, setReturnPolicy] = useState<any>(null)
 
   const loadData = () => {
     fetch('/api/products')
@@ -63,6 +64,15 @@ export default function PosPage() {
           setCustomers(res.data)
         }
       })
+
+    fetch('/api/returns?policyOnly=1')
+      .then((res) => res.json())
+      .then((res) => {
+        if (res.success && res.data?.policy) {
+          setReturnPolicy(res.data.policy)
+        }
+      })
+      .catch(() => {})
   }
 
   useEffect(() => {
@@ -915,8 +925,26 @@ export default function PosPage() {
                   </div>
                 )}
 
+                {/* Return & Exchange Policy Box on Cash Memo */}
+                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-700 space-y-0.5">
+                  <p className="font-bold text-slate-900">
+                    রিটার্ন ও এক্সচেঞ্জ পলিসি (
+                    {returnPolicy?.returnPolicyEnabled === false
+                      ? 'বর্তমানে বন্ধ'
+                      : `${returnPolicy?.returnWindowDays ?? 7} দিনের মধ্যে প্রযোজ্য`}
+                    ):
+                  </p>
+                  <p>
+                    {returnPolicy?.returnConditionText ||
+                      'পণ্য অক্ষত, অরিজিনাল প্যাকেজিং ও ক্যাশ মেমোসহ নির্ধারিত সময়ের মধ্যে রিটার্ন/এক্সচেঞ্জযোগ্য। ফিজিক্যাল ড্যামেজ বা ব্যবহৃত পণ্য ফেরত নেওয়া হয় না।'}
+                    {Number(returnPolicy?.returnRestockingFeePercent || 0) > 0
+                      ? ` (রিস্টকিং চার্জ: ${returnPolicy.returnRestockingFeePercent}%)`
+                      : ''}
+                  </p>
+                </div>
+
                 {/* Signatures & Footer Terms */}
-                <div className="pt-10 grid grid-cols-2 gap-8 text-xs text-center border-t border-slate-200">
+                <div className="pt-8 grid grid-cols-2 gap-8 text-xs text-center border-t border-slate-200">
                   <div>
                     <div className="border-t border-dashed border-slate-400 w-40 mx-auto pt-1 font-bold text-slate-700">
                       ক্রেতার স্বাক্ষর
@@ -929,8 +957,8 @@ export default function PosPage() {
                   </div>
                 </div>
 
-                <p className="text-center text-[10px] text-slate-500 pt-2">
-                  * বিক্রিত মাল শর্তসাপেক্ষে ফেরতযোগ্য। ওয়ারেন্টির জন্য এই মেমোটি যত্নসহকারে সংরক্ষণ করুন। আমাদের শোরুমে আসার জন্য ধন্যবাদ!
+                <p className="text-center text-[10px] text-slate-500 pt-1">
+                  * ওয়্যারেন্টি ও রিটার্ন সেবার জন্য এই ক্যাশ মেমোটি সংরক্ষণ করুন। আমাদের শোরুমে আসার জন্য ধন্যবাদ!
                 </p>
               </div>
             </div>

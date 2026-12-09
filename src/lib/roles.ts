@@ -9,6 +9,7 @@ export type ModuleKey =
   | 'expenses'
   | 'reports'
   | 'warranty'
+  | 'returns'
   | 'settings'
 
 export interface ModuleDefinition {
@@ -114,6 +115,13 @@ export const APP_MODULES: ModuleDefinition[] = [
     description: 'ওয়্যারেন্টি ক্লেইম ও সার্ভিস জব রিসিভ',
   },
   {
+    key: 'returns',
+    href: '/returns',
+    shortLabel: 'রিটার্ন ও পলিসি',
+    label: 'Returns & Policy (রিটার্ন নীতিমালা)',
+    description: 'বিক্রয়/ক্রয় রিটার্ন, ক্রেডিট নোট ও শোরুম রিটার্ন নীতিমালা',
+  },
+  {
     key: 'settings',
     href: '/settings',
     shortLabel: 'সেটিংস ও স্টাফ',
@@ -158,7 +166,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
     key: 'MANAGER',
     label: 'Showroom Manager',
     labelBn: 'শোরুম ম্যানেজার',
-    description: 'দৈনন্দিন বিক্রি, স্টক, কিস্তি, ক্রয়, খরচ ও রিপোর্ট পরিচালনা (এডিট/সেটিংস লকড)।',
+    description: 'দৈনন্দিন বিক্রি, স্টক, কিস্তি, ক্রয়, খরচ, রিটার্ন অনুরোধ ও রিপোর্ট পরিচালনা (এডিট/সেটিংস লকড)।',
     isAdmin: false,
     badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-200',
     defaultPermissions: {
@@ -172,6 +180,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
         'expenses',
         'reports',
         'warranty',
+        'returns',
       ],
       canCreate: true,
       canExport: true,
@@ -181,7 +190,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
     key: 'ACCOUNTANT',
     label: 'Accountant',
     labelBn: 'হিসাবরক্ষক',
-    description: 'ডাবল-এন্ট্রি অ্যাকাউন্টিং, খরচ, সাপ্লায়ার হিসাব ও ফাইন্যান্সিয়াল রিপোর্ট।',
+    description: 'ডাবল-এন্ট্রি অ্যাকাউন্টিং, খরচ, সাপ্লায়ার হিসাব, রিটার্ন ও ফাইন্যান্সিয়াল রিপোর্ট।',
     isAdmin: false,
     badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
     defaultPermissions: {
@@ -193,6 +202,7 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
         'customers',
         'installments',
         'purchases',
+        'returns',
       ],
       canCreate: true,
       canExport: true,
@@ -202,11 +212,11 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
     key: 'STORE_MANAGER',
     label: 'Store Manager',
     labelBn: 'স্টোর ম্যানেজার',
-    description: 'ইনভেন্টরি, সাপ্লায়ার ক্রয় এন্ট্রি ও ওয়্যারেন্টি স্টক দেখা।',
+    description: 'ইনভেন্টরি, সাপ্লায়ার ক্রয় এন্ট্রি, রিটার্ন ও ওয়্যারেন্টি স্টক দেখা।',
     isAdmin: false,
     badgeClass: 'bg-cyan-100 text-cyan-800 border-cyan-200',
     defaultPermissions: {
-      modules: ['dashboard', 'inventory', 'purchases', 'warranty'],
+      modules: ['dashboard', 'inventory', 'purchases', 'warranty', 'returns'],
       canCreate: true,
       canExport: false,
     },
@@ -215,11 +225,11 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
     key: 'SALES_EXECUTIVE',
     label: 'Sales Executive',
     labelBn: 'সেলস এক্সিকিউটিভ',
-    description: 'ক্যাশ ও কিস্তি বিক্রি, স্টক দেখা, নতুন গ্রাহক ও ওয়্যারেন্টি এন্ট্রি।',
+    description: 'ক্যাশ ও কিস্তি বিক্রি, স্টক দেখা, নতুন গ্রাহক, রিটার্ন অনুরোধ ও ওয়্যারেন্টি এন্ট্রি।',
     isAdmin: false,
     badgeClass: 'bg-blue-100 text-blue-800 border-blue-200',
     defaultPermissions: {
-      modules: ['dashboard', 'pos', 'inventory', 'installments', 'customers', 'warranty'],
+      modules: ['dashboard', 'pos', 'inventory', 'installments', 'customers', 'warranty', 'returns'],
       canCreate: true,
       canExport: false,
     },
@@ -228,11 +238,11 @@ export const ROLE_DEFINITIONS: Record<string, RoleDefinition> = {
     key: 'CASHIER',
     label: 'Cashier',
     labelBn: 'ক্যাশিয়ার',
-    description: 'POS বিলিং, কিস্তি ও বকেয়া কালেকশন এবং দৈনিক খরচ এন্ট্রি।',
+    description: 'POS বিলিং, কিস্তি ও বকেয়া কালেকশন, রিটার্ন অনুরোধ এবং দৈনিক খরচ এন্ট্রি।',
     isAdmin: false,
     badgeClass: 'bg-purple-100 text-purple-800 border-purple-200',
     defaultPermissions: {
-      modules: ['dashboard', 'pos', 'installments', 'customers', 'expenses'],
+      modules: ['dashboard', 'pos', 'installments', 'customers', 'expenses', 'returns'],
       canCreate: true,
       canExport: false,
     },

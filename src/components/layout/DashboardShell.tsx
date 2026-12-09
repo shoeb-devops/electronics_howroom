@@ -25,6 +25,7 @@ import {
   X,
   Landmark,
   Store,
+  RotateCcw,
 } from 'lucide-react'
 
 export { useAuthPermissions }
@@ -65,6 +66,7 @@ export default function DashboardLayout({ children }: SidebarProps) {
     { key: 'expenses', label: 'Expenses (দৈনিক খরচ)', href: '/expenses', icon: BadgeDollarSign },
     { key: 'reports', label: 'Financial Reports (রিপোর্ট)', href: '/reports', icon: FileText },
     { key: 'warranty', label: 'Warranty & Service (ওয়ারেন্টি)', href: '/warranty', icon: ShieldCheck },
+    { key: 'returns', label: 'Returns & Policy (রিটার্ন ও পলিসি)', href: '/returns', icon: RotateCcw },
     { key: 'settings', label: 'Settings & Backup (ব্যাকআপ)', href: '/settings', icon: Settings },
   ]
 

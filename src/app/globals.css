@@ -46,11 +46,12 @@ body {
   #printable-accounting-report, #printable-accounting-report *,
   #printable-expense-voucher, #printable-expense-voucher *,
   #printable-report-area, #printable-report-area *,
-  #printable-warranty-card, #printable-warranty-card * {
+  #printable-warranty-card, #printable-warranty-card *,
+  #printable-return-voucher, #printable-return-voucher * {
     visibility: visible;
   }
 
-  #printable-cash-memo, #printable-kisti-receipt, #printable-customer-receipt, #printable-purchase-voucher, #printable-accounting-report, #printable-expense-voucher, #printable-report-area, #printable-warranty-card {
+  #printable-cash-memo, #printable-kisti-receipt, #printable-customer-receipt, #printable-purchase-voucher, #printable-accounting-report, #printable-expense-voucher, #printable-report-area, #printable-warranty-card, #printable-return-voucher {
     position: absolute;
     left: 0;
     top: 0;
